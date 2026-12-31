@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -16,7 +18,8 @@ from pydantic import ValidationError
 from starlette.middleware.base import RequestResponseEndpoint
 
 from api.exceptions import TycheException
-from api.routes import health, portfolio
+from api.gpu_lock import init_gpu_lock
+from api.routes import health, portfolio, simulate
 from api.schemas import ErrorBody, ErrorResponse
 from api.settings import settings
 
@@ -30,10 +33,34 @@ def _create_error_response(exc: TycheException) -> JSONResponse:
     )
 
 
+def _serialize_errors(errors: Any) -> list[dict[str, Any]]:
+    """Recursively convert error details to JSON-serializable types."""
+
+    def _make_serializable(obj: Any) -> Any:
+        if obj is None or isinstance(obj, (str, int, float, bool)):
+            return obj
+        if isinstance(obj, (list, tuple)):
+            return [_make_serializable(item) for item in obj]
+        if isinstance(obj, dict):
+            return {key: _make_serializable(value) for key, value in obj.items()}
+        if isinstance(obj, BaseException):
+            return str(obj)
+        try:
+            json.dumps(obj)
+            return obj
+        except (TypeError, ValueError):
+            return str(obj)
+
+    if isinstance(errors, list):
+        return [_make_serializable(error) for error in errors]
+    return [_make_serializable(errors)]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application lifespan handler."""
     # Startup
+    init_gpu_lock()
     logging.getLogger("tyche.api").info("API starting up")
     yield
     # Shutdown
@@ -107,17 +134,18 @@ def create_app() -> FastAPI:
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         logger = logging.getLogger("tyche.api")
+        errors = _serialize_errors(exc.errors())
         logger.warning(
             "Request validation error",
             extra={
                 "run_id": getattr(request.state, "run_id", "unknown"),
-                "errors": exc.errors(),
+                "errors": errors,
             },
         )
         error_body = ErrorBody(
             code="VALIDATION",
             message="Request validation failed",
-            details={"errors": exc.errors()},
+            details={"errors": errors},
         )
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -129,17 +157,18 @@ def create_app() -> FastAPI:
         request: Request, exc: ValidationError
     ) -> JSONResponse:
         logger = logging.getLogger("tyche.api")
+        errors = _serialize_errors(exc.errors())
         logger.warning(
             "Pydantic validation error",
             extra={
                 "run_id": getattr(request.state, "run_id", "unknown"),
-                "errors": exc.errors(),
+                "errors": errors,
             },
         )
         error_body = ErrorBody(
             code="VALIDATION",
             message="Validation failed",
-            details={"errors": exc.errors()},
+            details={"errors": errors},
         )
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -149,6 +178,7 @@ def create_app() -> FastAPI:
     # Include routers
     app.include_router(health.router, tags=["health"])
     app.include_router(portfolio.router, tags=["portfolio"])
+    app.include_router(simulate.router, tags=["simulate"])
 
     # Test routes for coverage - only included when TESTING=1
     if os.getenv("TESTING") == "1":

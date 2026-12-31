@@ -28,6 +28,7 @@
 | R8 | Secrets live in `.env` (gitignored). `.env.example` holds names only. |
 | R9 | The LLM layer never produces numbers that reach the user (Section 10.5). |
 | R10 | Do not add features that are not in this plan. Put ideas in `docs/BACKLOG.md`. |
+- Commit messages must be a single short line (no multi-line body, no bullet lists), e.g. `Add POST /simulate endpoint`.
 
 ### 0.3 Engineering standards
 

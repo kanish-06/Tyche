@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from engine.models import Distribution, ShockSpec
 
 
 class ErrorBody(BaseModel):
@@ -67,4 +69,134 @@ class FetchDataResponse(BaseModel):
     corr: list[list[float]]
     cov: list[list[float]]
     sectors: list[str]
+    warnings: list[str]
+
+
+class SimulateRequest(BaseModel):
+    """POST /simulate request per Section 9.4.
+
+    Combines the shared SimulationRequest with an optional ShockSpec.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Embed the shared SimulationRequest fields
+    tickers: list[str] = Field(min_length=1, max_length=20)
+    weights: list[float]
+    initial_value: float = Field(100_000, gt=0)
+    horizon_days: int = Field(252, ge=1, le=2520)
+    n_paths: int = Field(1_000_000, ge=1_000, le=10_000_000)
+    distribution: Distribution = Field(
+        default_factory=lambda: Distribution(kind="gaussian", df=5, tail_mixing="path")
+    )
+    drift_mode: Literal["shrunk", "historical", "risk_free"] = "shrunk"
+    precision: Literal["float32", "float64"] = "float32"
+    device: Literal["auto", "gpu", "cpu"] = "auto"
+    seed: int = Field(42, ge=0)
+    rebalance_every: int | None = Field(None, ge=1)
+    put_strike_pct: float | None = Field(None, gt=0, le=1.2)
+    ruin_threshold: float = Field(0.5, gt=0, lt=1)
+
+    # Optional shock specification
+    shock: ShockSpec | None = None
+
+    @model_validator(mode="after")
+    def check_portfolio(self) -> Self:
+        """Ensure tickers are unique, weights align and weights sum to one."""
+        if len(set(self.tickers)) != len(self.tickers):
+            raise ValueError("tickers must be unique")
+        if len(self.weights) != len(self.tickers):
+            raise ValueError("weights and tickers must have the same length")
+        if any(weight < 0 for weight in self.weights):
+            raise ValueError("weights must be non-negative")
+        if abs(sum(self.weights) - 1) > 1e-6:
+            raise ValueError("weights must sum to 1")
+        return self
+
+
+class ComponentCVaRResponse(BaseModel):
+    """Component CVaR entry in simulate response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    value: float
+
+
+class MetricsResponse(BaseModel):
+    """Risk metrics response per Section 9.4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    p10: float
+    p50: float
+    p90: float
+    mean_terminal: float | None
+    var_95: float
+    var_99: float
+    cvar_95: float
+    cvar_99: float
+    prob_loss: float
+    prob_ruin: float
+    mdd_p50: float
+    mdd_p95: float
+    mdd_p99: float
+    component_cvar_95: list[ComponentCVaRResponse]
+
+
+class FanResponse(BaseModel):
+    """Fan chart response per Section 9.4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[int]
+    p5: list[float]
+    p10: list[float]
+    p25: list[float]
+    p50: list[float]
+    p75: list[float]
+    p90: list[float]
+    p95: list[float]
+    sample_paths: list[list[float]]
+    paths_used: int
+
+
+class HistogramResponse(BaseModel):
+    """Histogram response per Section 9.4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    edges: list[float]
+    counts: list[int]
+
+
+class TelemetryResponse(BaseModel):
+    """Telemetry response per Section 9.4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device: Literal["gpu", "cpu"]
+    device_name: str
+    elapsed_ms: float
+    paths_per_sec: float
+    peak_vram_mb: float
+    chunk_size: int
+    n_chunks: int
+    precision: Literal["float32", "float64"]
+    seed: int
+    clipped_returns: int
+
+
+class SimulateResponse(BaseModel):
+    """POST /simulate response per Section 9.4."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    data_source: Literal["live", "cache", "stale_cache", "synthetic"]
+    metrics: MetricsResponse
+    fan: FanResponse
+    histogram: HistogramResponse
+    drawdown_histogram: HistogramResponse
+    telemetry: TelemetryResponse
     warnings: list[str]
