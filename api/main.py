@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from starlette.middleware.base import RequestResponseEndpoint
 
 from api.exceptions import TycheException
-from api.gpu_lock import init_gpu_lock
+from api.gpu_lock import init_gpu_lock, shutdown_gpu_lock
 from api.routes import benchmark, health, portfolio, simulate, stress_test
 from api.schemas import ErrorBody, ErrorResponse
 from api.settings import settings
@@ -64,6 +64,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logging.getLogger("tyche.api").info("API starting up")
     yield
     # Shutdown
+    shutdown_gpu_lock()
     logging.getLogger("tyche.api").info("API shutting down")
 
 

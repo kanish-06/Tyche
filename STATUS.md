@@ -2208,8 +2208,8 @@ Name                          Stmts   Miss  Cover   Missing
 -----------------------------------------------------------
 api/__init__.py                   0      0   100%
 api/exceptions.py                32      0   100%
-api/gpu_lock.py                  29      1    97%   58
-api/main.py                      88     15    83%   48-52, 56, 63-67, 159-173
+api/gpu_lock.py                  30      2    93%   40, 67
+api/main.py                      89     16    82%   48-52, 56, 63-68, 160-174
 api/routes/__init__.py            0      0   100%
 api/routes/benchmark.py          22      1    95%   27
 api/routes/health.py             10      0   100%
@@ -2220,9 +2220,9 @@ api/routes/test_coverage.py      17      0   100%
 api/schemas.py                  191      1    99%   111
 api/settings.py                   7      0   100%
 -----------------------------------------------------------
-TOTAL                          612     48    92%
+TOTAL                          614     50    92%
 Coverage XML written to file coverage.xml
-257 passed, 6 skipped, 1 deselected, 26 warnings in 55.12s
+257 passed, 6 skipped, 1 deselected, 26 warnings in 53.77s
 uv run coverage report --include="engine/*" --fail-under=90
 Name                    Stmts   Miss  Cover   Missing
 -----------------------------------------------------
@@ -2231,6 +2231,7 @@ engine/__main__.py         24      1    96%   96
 engine/analytic.py         53      2    96%   80, 84
 engine/backend.py          78      0   100%
 engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
 engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
 engine/market_data.py     270      2    99%   173, 184
 engine/memory.py           52      5    90%   29, 31, 33, 50, 52
@@ -2241,14 +2242,14 @@ engine/run.py              194     13    93%   146, 203-208, 238, 429-437
 engine/shocks.py          113      2    98%   141, 178
 engine/types.py           118      5    96%   39, 58, 65, 67, 73
 -----------------------------------------------------------
-TOTAL                    2205    113    95%
+TOTAL                    2207    115    95%
 uv run coverage report --include="api/*" --fail-under=80
 Name                          Stmts   Miss  Cover   Missing
 -----------------------------------------------------------
 api/__init__.py                   0      0   100%
 api/exceptions.py                32      0   100%
-api/gpu_lock.py                  29      1    97%   58
-api/main.py                      88     15    83%   48-52, 56, 63-67, 159-173
+api/gpu_lock.py                  30      2    93%   40, 67
+api/main.py                      89     16    82%   48-52, 56, 63-68, 160-174
 api/routes/__init__.py            0      0   100%
 api/routes/benchmark.py          22      1    95%   27
 api/routes/health.py             10      0   100%
@@ -2259,7 +2260,7 @@ api/routes/test_coverage.py      17      0   100%
 api/schemas.py                  191      1    99%   111
 api/settings.py                   7      0   100%
 -----------------------------------------------------------
-TOTAL                           612     48    92%
+TOTAL                           614     50    92%
 uv run coverage report --include="copilot/*" --fail-under=80
 Name                  Stmts   Miss  Cover   Missing
 ---------------------------------------------------

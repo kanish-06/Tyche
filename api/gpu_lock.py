@@ -17,10 +17,13 @@ _gpu_semaphore: asyncio.Semaphore | None = None
 
 
 def init_gpu_lock() -> asyncio.Semaphore:
-    """Initialize the GPU semaphore (called at app startup)."""
+    """Initialize the GPU semaphore (called at app startup).
+
+    Creates a new semaphore bound to the current event loop, replacing any
+    existing one to avoid cross-loop leakage on app reload/restart.
+    """
     global _gpu_semaphore
-    if _gpu_semaphore is None:
-        _gpu_semaphore = asyncio.Semaphore(1)
+    _gpu_semaphore = asyncio.Semaphore(1)
     return _gpu_semaphore
 
 
@@ -29,6 +32,12 @@ def get_gpu_lock() -> asyncio.Semaphore:
     if _gpu_semaphore is None:
         return init_gpu_lock()
     return _gpu_semaphore
+
+
+def shutdown_gpu_lock() -> None:
+    """Release the GPU semaphore reference (called at app shutdown)."""
+    global _gpu_semaphore
+    _gpu_semaphore = None
 
 
 @asynccontextmanager
