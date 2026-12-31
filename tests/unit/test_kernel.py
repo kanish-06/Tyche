@@ -280,5 +280,7 @@ def test_invalid_kernel_and_run_arguments_raise() -> None:
         run_simulation(SimConfig(n_paths=0, n_steps=1, device="cpu"), market)
     with pytest.raises(ValueError, match="n_steps"):
         run_simulation(SimConfig(n_paths=1, n_steps=0, device="cpu"), market)
-    with pytest.raises(NotImplementedError, match="Shock"):
-        simulate(config, market, ShockSpec.model_validate({}))
+
+    identity_result = simulate(config, market, ShockSpec.model_validate({}))
+    assert identity_result.psd_repaired is False
+    assert identity_result.repair_distance == 0.0

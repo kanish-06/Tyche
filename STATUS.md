@@ -1095,4 +1095,142 @@ uv run pytest -m gpu
 
 Exit code: 0. Includes the new `tests/gpu/test_jump_diffusion_gpu.py` tests.
 
-Task 3.3 (`shocks.py`) not started.
+### Task 3.3: Price, drift, volatility and correlation shocks — DONE (pending human commit)
+
+Re-read Sections 6.5 (price shock instant vs gradual), 6.9 (correlation
+stress and PSD guardrail), 10.2 (`ShockSpec` composition rules) and 12
+(Task 3.3) before implementation.
+
+Files created:
+- `engine/shocks.py`
+- `tests/unit/test_shocks.py`
+
+Files modified:
+- `engine/types.py`: added default-zero `MarketModel.log_shift` with shape
+  validation for gradual price shocks.
+- `engine/kernel.py`: Gaussian, Student-t and jump-diffusion samplers add the
+  per-step `log_shift` before clipping.
+- `engine/run.py`: applies optional `ShockSpec` through `apply_shock`,
+  honors `shock.horizon_days` and `shock.distribution` overrides, and
+  populates `SimResult` `corr`, `psd_repaired`, `repair_distance` and
+  `warnings`.
+- `tests/unit/test_kernel.py`: replaced the stale `NotImplementedError`
+  placeholder for shocks with identity-shock behavior.
+- `STATUS.md`.
+
+Implementation notes:
+- `apply_shock(market, shock, tickers_info=None, n_steps=252)` returns
+  `(shocked_market, AppliedShock)`; `AppliedShock` holds `corr`,
+  `psd_repaired`, `repair_distance` and `warnings`.
+- Targets compose in order: `scope="all"`, `"sector"` (via `TickerInfo`
+  sequence or ticker->sector mapping) and `"ticker"`. `price_shock` and
+  `drift_shift` add; `vol_mult` multiplies. Totals outside the
+  `AssetShock` bounds raise typed `ShockValidationError` (no clipping).
+- Instant price shocks set `price_gap` before step 1; gradual shocks set
+  `log_shift = ln(1 + s_i) / T` and are added to every step's log return.
+- Correlation shocks blend toward `J`, apply pairwise overrides, and pass
+  through `repair_correlation` with `MAX_REPAIR_DISTANCE = 0.25`. Repairs
+  are disclosed in warnings; repairs above the limit raise
+  `CorrelationRepairError`.
+- Identity `ShockSpec()` leaves every market field unchanged with
+  `psd_repaired=False` and `repair_distance=0.0`.
+
+Tests cover:
+- Identity shock unchanged market and bit-identical `run_simulation` output.
+- Instant -20% price shock before step 1 (`MDD >= 0.20` with zero volatility).
+- Gradual -20% price shock distributed as `ln(0.8)/T` each step (no gap).
+- Multi-target `all`/`sector`/`ticker` composition and out-of-bounds totals
+  raising typed errors for price, drift and volatility.
+- Unknown tickers/sectors, missing `tickers_info`, missing target value and
+  invalid `n_steps`.
+- `corr_blend` toward `J`, pairwise overrides with PSD repair metadata, and
+  rejection above `MAX_REPAIR_DISTANCE`.
+- Horizon and distribution overrides propagating through `simulate()`,
+  including gradual shock with horizon override.
+- Single-asset correlation steps.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+35 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 14 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 49%]
+........................................................................ [ 98%]
+..                                                                       [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          234      8    97%   66, 68, 107, 112, 201, 254, 294, 406
+engine/metrics.py         156     16    90%   33-36, 43-45, 120, 135, 195, 248, 303, 305, 307, 310, 316
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              96      4    96%   209-212
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                    1098     45    96%
+Coverage XML written to file coverage.xml
+146 passed, 23 deselected in 37.78s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          234      8    97%   66, 68, 107, 112, 201, 254, 294, 406
+engine/metrics.py         156     16    90%   33-36, 43-45, 120, 135, 195, 248, 303, 305, 307, 310, 316
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              96      4    96%   209-212
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                    1098     45    96%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+api/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 96% total, `shocks.py` 98%,
+`run.py` 96%, `kernel.py` 97%).
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+.......................                                                  [100%]
+23 passed, 146 deselected in 7.79s
+```
+
+Exit code: 0.
+
+Task 3.4 not started.

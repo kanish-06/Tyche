@@ -150,6 +150,7 @@ class GaussianReturnSampler:
         vol = market.sigma * np.sqrt(dt)
         self._drift_step: Any = xp.asarray(drift, dtype=self._dtype)
         self._vol_step: Any = xp.asarray(vol, dtype=self._dtype)
+        self._log_shift: Any = xp.asarray(market.log_shift, dtype=self._dtype)
         self._chol_t: Any = xp.asarray(factor_t, dtype=self._dtype)
 
     def log_returns(self, step: int) -> Any:
@@ -165,7 +166,7 @@ class GaussianReturnSampler:
             out=normals,
         )
         correlated = normals[: self._batch_size] @ self._chol_t
-        returns = self._drift_step + self._vol_step * correlated
+        returns = self._drift_step + self._vol_step * correlated + self._log_shift
         return returns
 
     @property
@@ -238,6 +239,7 @@ class StudentTReturnSampler:
         vol = market.sigma * np.sqrt(dt)
         self._drift_step: Any = xp.asarray(drift, dtype=self._dtype)
         self._vol_step: Any = xp.asarray(vol, dtype=self._dtype)
+        self._log_shift: Any = xp.asarray(market.log_shift, dtype=self._dtype)
         self._chol_t: Any = xp.asarray(factor_t, dtype=self._dtype)
         self._clipped: Any = xp.zeros((), dtype=xp.int64)
 
@@ -277,6 +279,7 @@ class StudentTReturnSampler:
         scale = self._path_scale if self._path_scale is not None else self._daily_tail_scale()
         returns *= scale[:, None]
         returns += self._drift_step
+        returns += self._log_shift
 
         clipped_mask = (returns < MIN_LOG_RETURN) | (returns > MAX_LOG_RETURN)
         self._clipped = self._clipped + self._xp.sum(clipped_mask, dtype=self._xp.int64)
@@ -349,6 +352,7 @@ class JumpDiffusionReturnSampler:
         vol = market.sigma * np.sqrt(dt)
         self._drift_step: Any = xp.asarray(drift, dtype=self._dtype)
         self._vol_step: Any = xp.asarray(vol, dtype=self._dtype)
+        self._log_shift: Any = xp.asarray(market.log_shift, dtype=self._dtype)
         self._chol_t: Any = xp.asarray(factor_t, dtype=self._dtype)
         self._clipped: Any = xp.zeros((), dtype=xp.int64)
 
@@ -387,6 +391,7 @@ class JumpDiffusionReturnSampler:
             + self._xp.sqrt(jump_counts)[:, None] * self._sigma_j * jump_normals[: self._batch_size]
         )
         returns += jump_term
+        returns += self._log_shift
 
         clipped_mask = (returns < MIN_LOG_RETURN) | (returns > MAX_LOG_RETURN)
         self._clipped = self._clipped + self._xp.sum(clipped_mask, dtype=self._xp.int64)

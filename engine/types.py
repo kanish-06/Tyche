@@ -49,9 +49,10 @@ class MarketModel:
     sigma: NDArray[np.float64]
     corr: NDArray[np.float64]
     price_gap: NDArray[np.float64] = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    log_shift: NDArray[np.float64] = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
 
     def __post_init__(self) -> None:
-        """Validate array shapes and default the price gap to zeros."""
+        """Validate array shapes and default optional per-step fields to zeros."""
         n_assets = len(self.tickers)
         if n_assets == 0:
             raise ValueError("MarketModel requires at least one ticker.")
@@ -64,10 +65,12 @@ class MarketModel:
                 raise ValueError(f"{name} must have shape ({n_assets},).")
         if self.corr.shape != (n_assets, n_assets):
             raise ValueError(f"corr must have shape ({n_assets}, {n_assets}).")
-        if self.price_gap.size == 0:
-            self.price_gap = np.zeros(n_assets, dtype=np.float64)
-        elif self.price_gap.shape != (n_assets,):
-            raise ValueError(f"price_gap must have shape ({n_assets},).")
+        for name in ("price_gap", "log_shift"):
+            values = getattr(self, name)
+            if values.size == 0:
+                setattr(self, name, np.zeros(n_assets, dtype=np.float64))
+            elif values.shape != (n_assets,):
+                raise ValueError(f"{name} must have shape ({n_assets},).")
 
     @property
     def n_assets(self) -> int:

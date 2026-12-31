@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import ModuleType
 from typing import Any, Literal, cast
 
@@ -29,6 +29,7 @@ from engine.metrics import (
 )
 from engine.models import ShockSpec
 from engine.noise import BLOCK_SIZE
+from engine.shocks import AppliedShock, apply_shock
 from engine.types import MarketModel, Precision, SimConfig, SimResult, Telemetry
 
 _BYTES_PER_MIB = 1024.0 * 1024.0
@@ -47,6 +48,7 @@ class SimulationOutput:
     n_chunks: int
     chunk_size: int
     clipped_returns: int
+    applied: AppliedShock | None = None
 
 
 def _pnl_to_host(xp: ModuleType, pnl: Any) -> NDArray[np.float64]:
@@ -55,14 +57,35 @@ def _pnl_to_host(xp: ModuleType, pnl: Any) -> NDArray[np.float64]:
     return cast(NDArray[np.float64], np.asarray(values, dtype=np.float64))
 
 
-def run_simulation(
+def _prepare_run(
     config: SimConfig,
     market: MarketModel,
-    shock: ShockSpec | None = None,
+    shock: ShockSpec | None,
+) -> tuple[SimConfig, MarketModel, AppliedShock | None]:
+    """Apply optional shock overrides and return the effective run inputs."""
+    if shock is None:
+        return config, market, None
+    effective_config = replace(
+        config,
+        n_steps=shock.horizon_days if shock.horizon_days is not None else config.n_steps,
+        distribution=(
+            shock.distribution if shock.distribution is not None else config.distribution
+        ),
+    )
+    shocked_market, applied = apply_shock(
+        market,
+        shock,
+        n_steps=effective_config.n_steps,
+    )
+    return effective_config, shocked_market, applied
+
+
+def _run_prepared(
+    config: SimConfig,
+    market: MarketModel,
+    applied: AppliedShock | None = None,
 ) -> SimulationOutput:
-    """Run a full simulation using one-block chunks and return raw paths."""
-    if shock is not None:
-        raise NotImplementedError("Shock specifications are not implemented until Stage 3.")
+    """Run a full simulation for already-prepared config and market inputs."""
     if config.n_paths < 1:
         raise ValueError("n_paths must be at least 1.")
     if config.n_steps < 1:
@@ -130,7 +153,18 @@ def run_simulation(
         n_chunks=n_chunks,
         chunk_size=BLOCK_SIZE,
         clipped_returns=clipped_returns,
+        applied=applied,
     )
+
+
+def run_simulation(
+    config: SimConfig,
+    market: MarketModel,
+    shock: ShockSpec | None = None,
+) -> SimulationOutput:
+    """Run a full simulation using one-block chunks and return raw paths."""
+    effective_config, effective_market, applied = _prepare_run(config, market, shock)
+    return _run_prepared(effective_config, effective_market, applied)
 
 
 def simulate(
@@ -140,7 +174,8 @@ def simulate(
 ) -> SimResult:
     """Run a full simulation and return aggregated metrics and telemetry."""
     started = time.perf_counter()
-    output = run_simulation(config, market, shock)
+    config, market, applied = _prepare_run(config, market, shock)
+    output = _run_prepared(config, market, applied)
     xp = get_xp(config.device)
 
     metrics = compute_risk_metrics(
@@ -196,4 +231,8 @@ def simulate(
             seed=config.seed,
             clipped_returns=output.clipped_returns,
         ),
+        warnings=list(applied.warnings) if applied is not None else [],
+        corr=applied.corr if applied is not None else None,
+        psd_repaired=applied.psd_repaired if applied is not None else False,
+        repair_distance=applied.repair_distance if applied is not None else 0.0,
     )
