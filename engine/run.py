@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 import uuid
 from dataclasses import dataclass, replace
@@ -12,7 +13,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from engine.backend import get_device_info, get_xp
+from engine.hedging import apply_protective_put, price_protective_put
 from engine.kernel import (
+    TRADING_DAYS_PER_YEAR,
     ChunkResult,
     FanRecorder,
     GaussianReturnSampler,
@@ -22,6 +25,7 @@ from engine.kernel import (
     run_chunk,
 )
 from engine.metrics import (
+    component_cvar,
     compute_risk_metrics,
     drawdown_histogram,
     loss_histogram,
@@ -172,14 +176,54 @@ def simulate(
     market: MarketModel,
     shock: ShockSpec | None = None,
 ) -> SimResult:
-    """Run a full simulation and return aggregated metrics and telemetry."""
+    """Run a full simulation and return aggregated metrics and telemetry.
+
+    When ``config.put_strike_pct`` is set, terminal metrics and the loss
+    histogram use the protective-put payoff priced with pre-shock baseline
+    portfolio volatility. Max drawdown, ruin probability, drawdown histogram
+    and the fan chart remain unhedged path metrics and a warning labels that.
+    """
     started = time.perf_counter()
+    baseline_market = market
     config, market, applied = _prepare_run(config, market, shock)
     output = _run_prepared(config, market, applied)
     xp = get_xp(config.device)
 
+    warnings = list(applied.warnings) if applied is not None else []
+    terminal_for_metrics: Any = output.terminal_value
+    hedge_pnl_host: NDArray[np.float64] | None = None
+    if config.put_strike_pct is not None:
+        strike = config.put_strike_pct * config.initial_value
+        tau = config.n_steps / TRADING_DAYS_PER_YEAR
+        baseline_weights = baseline_market.weights
+        baseline_variance = float(baseline_weights @ baseline_market.cov @ baseline_weights)
+        sigma_p = math.sqrt(max(baseline_variance, 0.0))
+        premium = price_protective_put(
+            config.initial_value,
+            strike,
+            tau,
+            sigma_p,
+            risk_free_rate=config.risk_free_rate,
+        )
+        terminal_for_metrics = apply_protective_put(
+            output.terminal_value,
+            strike=strike,
+            premium=premium,
+            tau=tau,
+            risk_free_rate=config.risk_free_rate,
+            xp=xp,
+        )
+        raw_terminal_host = output.terminal_value if xp is np else xp.asnumpy(output.terminal_value)
+        raw_terminal_host = np.asarray(raw_terminal_host, dtype=np.float64)
+        cost = premium * math.exp(config.risk_free_rate * tau)
+        hedge_pnl_host = np.maximum(strike - raw_terminal_host, 0.0) - cost
+        warnings.append(
+            "Protective put modifies terminal metrics; max drawdown and ruin "
+            "probability remain unhedged."
+        )
+
     metrics = compute_risk_metrics(
-        output.terminal_value,
+        terminal_for_metrics,
         output.max_drawdown,
         output.min_value_ratio,
         initial_value=config.initial_value,
@@ -187,7 +231,20 @@ def simulate(
         xp=xp,
         compute_mean_terminal=config.distribution.kind != "student_t",
     )
-    terminal64 = xp.asarray(output.terminal_value, dtype=xp.float64)
+    terminal_metrics_host = terminal_for_metrics if xp is np else xp.asnumpy(terminal_for_metrics)
+    terminal_metrics_host = np.asarray(terminal_metrics_host, dtype=np.float64)
+    component_cvar_95 = component_cvar(
+        terminal_metrics_host,
+        output.pnl,
+        initial_value=config.initial_value,
+        names=market.tickers,
+        alpha=0.95,
+        xp=np,
+        hedge_pnl=hedge_pnl_host,
+    )
+    metrics = replace(metrics, component_cvar_95=component_cvar_95)
+
+    terminal64 = xp.asarray(terminal_for_metrics, dtype=xp.float64)
     losses = xp.asarray(config.initial_value, dtype=xp.float64) - terminal64
     histogram = loss_histogram(losses, xp=xp)
     dd_histogram = drawdown_histogram(output.max_drawdown, xp=xp)
@@ -231,7 +288,7 @@ def simulate(
             seed=config.seed,
             clipped_returns=output.clipped_returns,
         ),
-        warnings=list(applied.warnings) if applied is not None else [],
+        warnings=warnings,
         corr=applied.corr if applied is not None else None,
         psd_repaired=applied.psd_repaired if applied is not None else False,
         repair_distance=applied.repair_distance if applied is not None else 0.0,

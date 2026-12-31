@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import math
+from collections.abc import Sequence
 from types import ModuleType
 from typing import Any, cast
 
@@ -11,7 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from engine.kernel import MAX_FAN_TIME_POINTS
-from engine.types import FanData, Histogram, RiskMetrics
+from engine.types import ComponentCVaR, FanData, Histogram, RiskMetrics
 
 HISTOGRAM_BINS = 100
 DEFAULT_RUIN_THRESHOLD = 0.5
@@ -228,6 +229,64 @@ def drawdown_histogram(
     return _histogram(resolved, max_drawdown, bins=bins, name="max_drawdown")
 
 
+def component_cvar(
+    terminal_value: Any,
+    pnl: Any,
+    *,
+    initial_value: float,
+    names: Sequence[str],
+    alpha: float = _ALPHA_95,
+    xp: ModuleType | None = None,
+    hedge_pnl: Any | None = None,
+    hedge_name: str = "hedge",
+) -> list[ComponentCVaR]:
+    """Compute component CVaR over the exact ``k`` worst tail paths.
+
+    For each component ``i``, ``CC_i = -mean(PnL_i)`` over the tail set of the
+    ``k = max(1, ceil((1 - alpha) N - 1e-9))`` worst terminal paths. When
+    ``hedge_pnl`` is provided, an extra row named ``hedge_name`` is appended so
+    the components still sum to the total CVaR of ``terminal_value``.
+    """
+    resolved = _resolve_xp(terminal_value, xp)
+    if not math.isfinite(initial_value) or initial_value <= 0.0:
+        raise ValueError("initial_value must be positive and finite.")
+    terminal = _as_1d_float64(resolved, terminal_value, "terminal_value")
+    pnl_array = resolved.asarray(pnl, dtype=resolved.float64)
+    if pnl_array.ndim != 2:
+        raise ValueError("pnl must be a two-dimensional array.")
+    n_paths = int(terminal.shape[0])
+    if int(pnl_array.shape[0]) != n_paths:
+        raise ValueError("terminal_value and pnl must have the same length.")
+    n_assets = int(pnl_array.shape[1])
+    if n_assets == 0:
+        raise ValueError("pnl must have at least one component.")
+    if len(names) != n_assets:
+        raise ValueError("names must match the number of pnl components.")
+    alpha_count = order_statistic_index(n_paths, alpha)
+    losses = resolved.asarray(initial_value, dtype=resolved.float64) - terminal
+    tail_start = n_paths - alpha_count
+    order = resolved.argpartition(losses, tail_start)
+    tail_indices = order[tail_start:]
+    tail_pnl = pnl_array[tail_indices]
+    means = resolved.sum(tail_pnl, axis=0, dtype=resolved.float64) / float(alpha_count)
+    host_means = np.asarray(_host_array(resolved, means, dtype=np.float64), dtype=np.float64)
+    contributions = [
+        ComponentCVaR(name=str(name), value=-float(mean))
+        for name, mean in zip(names, host_means, strict=True)
+    ]
+    if hedge_pnl is not None:
+        hedge_array = _as_1d_float64(resolved, hedge_pnl, "hedge_pnl")
+        if int(hedge_array.shape[0]) != n_paths:
+            raise ValueError("hedge_pnl must have the same length as terminal_value.")
+        tail_hedge = hedge_array[tail_indices]
+        hedge_mean = _host_scalar(
+            resolved,
+            resolved.sum(tail_hedge, dtype=resolved.float64),
+        ) / float(alpha_count)
+        contributions.append(ComponentCVaR(name=hedge_name, value=-hedge_mean))
+    return contributions
+
+
 def compute_risk_metrics(
     terminal_value: Any,
     max_drawdown: Any,
@@ -237,11 +296,19 @@ def compute_risk_metrics(
     ruin_threshold: float = DEFAULT_RUIN_THRESHOLD,
     xp: ModuleType | None = None,
     compute_mean_terminal: bool = True,
+    component_pnl: Any | None = None,
+    component_names: Sequence[str] | None = None,
+    hedge_pnl: Any | None = None,
 ) -> RiskMetrics:
     """Aggregate all scalar risk metrics for one simulation run.
 
     When ``compute_mean_terminal`` is false, ``mean_terminal`` is returned as
     ``None`` (used by Student-t runs whose terminal mean is not finite).
+    When ``component_pnl`` is provided, ``component_cvar_95`` is populated
+    over the exact worst 5% tail set, optionally adding a hedge row. Path
+    metrics (``mdd_*`` and ``prob_ruin``) are always computed from the arrays
+    passed in; with a protective put these remain unhedged and should be
+    labelled as such by callers.
     """
     resolved = _resolve_xp(terminal_value, xp)
     if not math.isfinite(initial_value) or initial_value <= 0.0:
@@ -266,6 +333,19 @@ def compute_risk_metrics(
             resolved,
             resolved.sum(terminal, dtype=resolved.float64),
         ) / float(n_paths)
+    contributions: list[ComponentCVaR] = []
+    if component_pnl is not None:
+        if component_names is None:
+            raise ValueError("component_names is required when component_pnl is provided.")
+        contributions = component_cvar(
+            terminal,
+            component_pnl,
+            initial_value=initial_value,
+            names=component_names,
+            alpha=_ALPHA_95,
+            xp=resolved,
+            hedge_pnl=hedge_pnl,
+        )
 
     return RiskMetrics(
         p10=p10,
@@ -281,6 +361,7 @@ def compute_risk_metrics(
         mdd_p50=mdd_p50,
         mdd_p95=mdd_p95,
         mdd_p99=mdd_p99,
+        component_cvar_95=contributions,
     )
 
 

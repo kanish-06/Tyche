@@ -1233,4 +1233,140 @@ uv run pytest -m gpu
 
 Exit code: 0.
 
-Task 3.4 not started.
+### Task 3.4: Rebalancing, protective put and component CVaR — DONE (pending human commit)
+
+Re-read Sections 6.5 (rebalancing), 6.6 (component CVaR), 6.7 (protective
+put) and 12 (Task 3.4) before implementation.
+
+Files created:
+- `engine/hedging.py`
+- `tests/unit/test_hedging.py`
+
+Files modified:
+- `engine/metrics.py`: added `component_cvar` over the exact `k` worst tail
+  paths and optional hedge row; extended `compute_risk_metrics` with optional
+  component CVaR inputs; documented that path metrics stay unhedged.
+- `engine/run.py`: wired `put_strike_pct` and `risk_free_rate` into terminal
+  metrics and loss histogram using pre-shock baseline portfolio volatility,
+  added the hedge row to `component_cvar_95`, kept drawdown/ruin/fan metrics
+  unhedged, and emitted a warning labelling that distinction.
+- `tests/unit/test_kernel.py`: added monthly (`rebalance_every=21`) holdings
+  alignment and PnL reconciliation test.
+- `STATUS.md`.
+
+Implementation notes:
+- Rebalancing was already implemented in `kernel.py`; verified every 21st
+  step resets holdings to `value * weights` and preserves
+  `sum_i PnL_i == V_T - V0`.
+- `price_protective_put` is Black-Scholes with baseline
+  `sigma_p = sqrt(w^T Sigma w)` from the pre-shock market, even when a shock
+  multiplies volatility. `apply_protective_put` applies
+  `V_T + max(K - V_T, 0) - P * exp(r * tau)` with `K = put_strike_pct * V0`.
+- `component_cvar` uses the exact `k = order_statistic_index(N, alpha)` worst
+  terminal paths: `CC_i = -mean(PnL_i)`. With a put active, an extra `hedge`
+  row is appended (`payoff - premium * exp(r * tau)`) and reconciles to the
+  hedged CVaR within `1e-6` relative in `float64`.
+- Terminal metrics and loss histogram use hedged terminal values when a put
+  is active; max drawdown, `prob_ruin`, drawdown histogram and fan remain
+  unhedged and are labelled by a warning.
+
+Tests cover:
+- Black-Scholes put formula and input validation, including zero-vol limit.
+- Vectorized payoff, strike floor, premium cost and validation.
+- Baseline volatility used for pricing despite a volatility shock.
+- Downside cap, hedged vs unhedged CVaR, unhedged path metrics and warning.
+- Hedge row inclusion and reconciliation for `component_cvar_95`.
+- Unhedged component CVaR reconciliation at 95% and 99%, exact `k` tail paths,
+  validation errors, optional `compute_risk_metrics` component path.
+- Monthly rebalancing alignment and PnL invariant.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+37 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 15 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 45%]
+........................................................................ [ 91%]
+.............                                                            [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          234      8    97%   66, 68, 107, 112, 201, 254, 294, 406
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py             119      4    97%   266-269
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                    1200     47    96%
+Coverage XML written to file coverage.xml
+157 passed, 23 deselected in 30.43s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          234      8    97%   66, 68, 107, 112, 201, 254, 294, 406
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py             119      4    97%   266-269
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                    1200     47    96%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Engine coverage is 96% (>=90% gate), `hedging.py` is 100%,
+`metrics.py` 91%, `run.py` 97%, `kernel.py` 97%.
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+.......................                                                  [100%]
+23 passed, 157 deselected in 8.79s
+```
+
+Exit code: 0.
+
+### Stage 3 exit gate — PASSED (pending human commit)
+
+All engine tests pass, `engine/` coverage is 96% (>=90%), and GPU tests pass.
+Stage 4 not started.

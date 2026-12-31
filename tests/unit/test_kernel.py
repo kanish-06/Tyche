@@ -140,6 +140,61 @@ def test_accounting_invariant_pnl_sums_to_terminal_minus_initial(
         np.testing.assert_allclose(total_pnl, terminal_gain, rtol=0.0, atol=float32_bound)
 
 
+def test_monthly_rebalancing_aligns_holdings_and_preserves_pnl_sum() -> None:
+    initial_value = 100_000.0
+    mu = np.array([0.12, 0.02], dtype=np.float64)
+    weights = np.array([0.8, 0.2], dtype=np.float64)
+    n_steps = 45
+    rebalance_every = 21
+    config = SimConfig(
+        n_paths=16,
+        n_steps=n_steps,
+        initial_value=initial_value,
+        dtype="float64",
+        device="cpu",
+        seed=3,
+        rebalance_every=rebalance_every,
+    )
+    market = MarketModel(
+        tickers=("A0", "A1"),
+        weights=weights,
+        mu=mu,
+        sigma=np.zeros(2, dtype=np.float64),
+        corr=np.eye(2, dtype=np.float64),
+    )
+
+    output = run_simulation(config, market)
+
+    dt = 1.0 / TRADING_DAYS
+    log_returns = mu * dt
+    holdings = weights * initial_value
+    reference_pnl = np.zeros(2, dtype=np.float64)
+    for step in range(n_steps):
+        gains = holdings * (np.exp(log_returns) - 1.0)
+        reference_pnl += gains
+        holdings = holdings + gains
+        if (step + 1) % rebalance_every == 0:
+            holdings = holdings.sum() * weights
+    reference_terminal = float(holdings.sum())
+
+    np.testing.assert_allclose(output.terminal_value, reference_terminal, rtol=1e-12)
+    expected_pnl = np.broadcast_to(reference_pnl, output.pnl.shape)
+    np.testing.assert_allclose(output.pnl, expected_pnl, rtol=1e-12, atol=1e-9)
+    total_pnl = output.pnl.sum(axis=1)
+    np.testing.assert_allclose(
+        total_pnl,
+        np.asarray(output.terminal_value, dtype=np.float64) - initial_value,
+        rtol=1e-10,
+        atol=1e-8,
+    )
+
+    # Without monthly rebalancing the deterministic terminal differs.
+    holdings_no_rebalance = weights * initial_value
+    for _ in range(n_steps):
+        holdings_no_rebalance = holdings_no_rebalance * np.exp(log_returns)
+    assert not np.isclose(reference_terminal, float(holdings_no_rebalance.sum()))
+
+
 def test_fan_buffer_records_up_to_100k_paths_across_chunks_and_steps() -> None:
     config = SimConfig(
         n_paths=70_000,
