@@ -19,6 +19,8 @@ class ErrorBody(BaseModel):
         "GPU_BUSY",
         "OUT_OF_MEMORY",
         "LLM_UNAVAILABLE",
+        "NOT_FOUND",
+        "INTERNAL",
     ]
     message: str
     details: dict[str, Any] = Field(default_factory=dict)
@@ -200,3 +202,112 @@ class SimulateResponse(BaseModel):
     drawdown_histogram: HistogramResponse
     telemetry: TelemetryResponse
     warnings: list[str]
+
+
+class DeltasResponse(BaseModel):
+    """Delta metrics between stressed and baseline runs per Section 9.5."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    var_95: float
+    cvar_95: float
+    prob_loss: float
+    p50: float
+
+
+class AppliedShockResponse(BaseModel):
+    """Applied shock correlation metadata per Section 9.5."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    corr: list[list[float]]
+    psd_repaired: bool
+    repair_distance: float
+
+
+class StressTestRequest(BaseModel):
+    """POST /stress-test request per Section 9.5."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    base: SimulateRequest
+    shock: ShockSpec
+
+
+class StressTestResponse(BaseModel):
+    """POST /stress-test response per Section 9.5."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    baseline: SimulateResponse
+    stressed: SimulateResponse
+    deltas: DeltasResponse
+    applied: AppliedShockResponse
+
+
+class BenchmarkResultEntry(BaseModel):
+    """Single benchmark result entry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    n_paths: int
+    paths_label: str
+    cpu_seconds: float | None
+    cpu_measurements_seconds: list[float]
+    cpu_measured_runs: int
+    cpu_single_run: bool
+    cpu_skipped: bool
+    gpu_seconds: float
+    gpu_measurements_seconds: list[float]
+    gpu_measured_runs: int
+    speedup: float | None
+    gpu_paths_per_sec: float
+    peak_vram_mib: float
+    gpu_chunk_size: int
+    gpu_n_chunks: int
+
+
+class BenchmarkEnvironment(BaseModel):
+    """Benchmark environment metadata."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    gpu_name: str
+    gpu_driver: str
+    cupy_version: str
+    cuda_version: str
+    cpu_name: str
+    blas_threads: int
+    blas_library: str
+    numpy_version: str
+    python_version: str
+    platform: str
+
+
+class BenchmarkSettings(BaseModel):
+    """Benchmark settings used for the run."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    n_assets: int
+    n_steps: int
+    dtype: str
+    seed: int
+    initial_value: float
+    warmup_runs: int
+    measured_runs: int
+    slow_cpu_single_run: bool
+    skip_slow: bool
+
+
+class BenchmarkResponse(BaseModel):
+    """GET /benchmark response per Section 9.6."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: int
+    timestamp: str
+    environment: BenchmarkEnvironment
+    settings: BenchmarkSettings
+    results: list[BenchmarkResultEntry]
+    markdown: str

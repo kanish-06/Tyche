@@ -19,7 +19,7 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from api.exceptions import TycheException
 from api.gpu_lock import init_gpu_lock
-from api.routes import health, portfolio, simulate
+from api.routes import benchmark, health, portfolio, simulate, stress_test
 from api.schemas import ErrorBody, ErrorResponse
 from api.settings import settings
 
@@ -179,6 +179,8 @@ def create_app() -> FastAPI:
     app.include_router(health.router, tags=["health"])
     app.include_router(portfolio.router, tags=["portfolio"])
     app.include_router(simulate.router, tags=["simulate"])
+    app.include_router(stress_test.router, tags=["stress-test"])
+    app.include_router(benchmark.router, tags=["benchmark"])
 
     # Test routes for coverage - only included when TESTING=1
     if os.getenv("TESTING") == "1":

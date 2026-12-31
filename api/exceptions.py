@@ -13,6 +13,8 @@ ErrorCode = Literal[
     "GPU_BUSY",
     "OUT_OF_MEMORY",
     "LLM_UNAVAILABLE",
+    "NOT_FOUND",
+    "INTERNAL",
 ]
 
 
@@ -73,3 +75,10 @@ class LLMUnavailableError(TycheException):
 
     def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         super().__init__("LLM_UNAVAILABLE", message, details, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class NotFoundError(TycheException):
+    """Not found error (404)."""
+
+    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
+        super().__init__("NOT_FOUND", message, details, status.HTTP_404_NOT_FOUND)

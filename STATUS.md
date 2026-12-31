@@ -2166,3 +2166,110 @@ TOTAL                     0      0   100%
 ```
 
 Exit code: 0. Coverage gates pass (engine 96%, api 92%, copilot 100%). All integration tests pass with `device=cpu` and fixture data.
+
+### Task 5.4: `/stress-test`, `/benchmark` — DONE (pending human commit)
+
+Files created:
+- `api/routes/stress_test.py`: `POST /stress-test` route implementing Section 9.5.
+- `api/routes/benchmark.py`: `GET /benchmark` route implementing Section 9.6.
+- `tests/integration/test_api_stress_benchmark.py`: Offline integration tests covering all success and error paths.
+
+Files modified:
+- `api/schemas.py`: Added `StressTestRequest` (`base: SimulationRequest`, `shock: ShockSpec`), `StressTestResponse` (`baseline`, `stressed`, `deltas`, `applied`), `DeltasResponse` (`var_95`, `cvar_95`, `prob_loss`, `p50`), `AppliedShockResponse` (`corr`, `psd_repaired`, `repair_distance`), and full `BenchmarkResponse` hierarchy matching the benchmark JSON schema.
+- `api/exceptions.py`: Added `NOT_FOUND` and `INTERNAL` error codes; `NotFoundError` (404) for missing benchmark results.
+- `api/main.py`: Registered `stress_test.router` and `benchmark.router`.
+
+Implementation notes:
+- `POST /stress-test` runs baseline (no shock) and stressed (with shock) sequentially under a single GPU lock acquisition. Both runs share seed, `n_paths`, horizon, and device. Returns `deltas = stressed - baseline` and `applied` shock correlation metadata from `engine.shocks.apply_shock`. Reuses `ThreadPoolExecutor` offload, GPU lock, work-limit checks, and OOM→503 handling from Task 5.3.
+- `GET /benchmark` returns newest `bench_*.json` from `benchmarks/results/` or 404 `NOT_FOUND` ("Run make bench first"). Handles corrupted files with 500 `INTERNAL`.
+- Tests cover: `/stress-test` happy path (all Section 9.5 fields), identity shock (deltas exactly 0), validation errors (422 `VALIDATION`), work limit (422 `WORK_LIMIT`), GPU contention (429 `GPU_BUSY` with health responding), lock release after error, OOM mapping (503 `OUT_OF_MEMORY` for `MemoryError` and CuPy OOM with lock release verification), both runs share seed/horizon/device; `/benchmark` 404 when no results, newest file returned, schema validation, corrupted file handling.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+59 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 29 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 28%]
+........................................................................ [ 56%]
+........................................................................ [ 84%]
+.........................................                                [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+api/__init__.py                   0      0   100%
+api/exceptions.py                32      0   100%
+api/gpu_lock.py                  29      1    97%   58
+api/main.py                      88     15    83%   48-52, 56, 63-67, 159-173
+api/routes/__init__.py            0      0   100%
+api/routes/benchmark.py          22      1    95%   27
+api/routes/health.py             10      0   100%
+api/routes/portfolio.py          26      0   100%
+api/routes/simulate.py           83     15    82%   60, 67-68, 253-255, 260, 271-272, 280-281, 311-325
+api/routes/stress_test.py        88     15    83%   53, 57-63, 257-259, 264, 275-276, 284-285, 340
+api/routes/test_coverage.py      17      0   100%
+api/schemas.py                  191      1    99%   111
+api/settings.py                   7      0   100%
+-----------------------------------------------------------
+TOTAL                          612     48    92%
+Coverage XML written to file coverage.xml
+257 passed, 6 skipped, 1 deselected, 26 warnings in 55.12s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py     270      2    99%   173, 184
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py              194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------------
+TOTAL                    2205    113    95%
+uv run coverage report --include="api/*" --fail-under=80
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+api/__init__.py                   0      0   100%
+api/exceptions.py                32      0   100%
+api/gpu_lock.py                  29      1    97%   58
+api/main.py                      88     15    83%   48-52, 56, 63-67, 159-173
+api/routes/__init__.py            0      0   100%
+api/routes/benchmark.py          22      1    95%   27
+api/routes/health.py             10      0   100%
+api/routes/portfolio.py          26      0   100%
+api/routes/simulate.py           83     15    82%   60, 67-68, 253-255, 260, 271-272, 280-281, 311-325
+api/routes/stress_test.py        88     15    83%   53, 57-63, 257-259, 264, 275-276, 284-285, 340
+api/routes/test_coverage.py      17      0   100%
+api/schemas.py                  191      1    99%   111
+api/settings.py                   7      0   100%
+-----------------------------------------------------------
+TOTAL                           612     48    92%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name                  Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                     0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 95%, api 92%).
+
+### Stage 5 exit gate — PASSED
+
+Integration tests pass with `device=cpu` and fixture data; all API endpoints functional.
