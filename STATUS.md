@@ -138,9 +138,10 @@ Done when command: `make lint typecheck test-ci` (coverage gate: 90% engine,
 
 #### GPU smoke test (Section 5) on this machine
 
-`nvidia-smi` succeeded; CuPy is not installed in the base/CPU environment, so the
-CuPy lines fail with `ModuleNotFoundError`. CUDA UMD is 13.3, matching the
-`cupy-cuda13x[ctk]` extra (locked to `cupy-cuda13x==14.3.0`).
+Initial run before `uv sync --extra gpu`: `nvidia-smi` succeeded, but CuPy was
+not installed in the base/CPU environment, so the CuPy lines failed with
+`ModuleNotFoundError`. CUDA UMD is 13.3, matching the `cupy-cuda13x[ctk]` extra
+(locked to `cupy-cuda13x==14.3.0`).
 
 ```text
 $ nvidia-smi
@@ -162,6 +163,19 @@ Traceback (most recent call last):
   File "<string>", line 1, in <module>
 ModuleNotFoundError: No module named 'cupy'
 ```
+
+After `uv sync --extra gpu`: **the real Section 5 GPU smoke test PASSED** on this
+machine. Reported by the human from the GPU terminal:
+
+```text
+b'NVIDIA GeForce RTX 4050 Laptop GPU'
+(5318377472, 6438780928)
+[-0.9633143   0.1804736   0.6719056  -0.29756257]
+```
+
+The outputs are the CUDA device name, `(free_bytes, total_bytes)` from
+`cp.cuda.Device().mem_info`, and a seeded `cp.random.default_rng(1)` `float32`
+standard-normal draw.
 
 #### Real output of `make lint typecheck test-ci`
 
@@ -218,7 +232,95 @@ Exit code: 0.
 - 1.1 scaffold/tooling: done.
 - 1.2 CI workflow: committed; remote GitHub run not yet observed by the agent.
 - 1.3 backend: done locally; CPU-only checks green, 100% coverage on `engine/`.
-- Remaining exit-gate item: Section 5 GPU smoke test on the GPU requires installing
-  the optional GPU extra (`uv sync --extra gpu`, CuPy CUDA 13 wheel) and running
-  the real CuPy smoke commands. Not run in this task because CuPy is not installed
-  in the current environment. Stage 2 not started.
+- Section 5 GPU smoke test on the real GPU: **PASSED** after `uv sync --extra gpu`
+  (CuPy CUDA 13 wheel installed). Output recorded above.
+
+**Stage 1 exit gate: PASSED.**
+
+## Stage 2: Core Gaussian engine
+
+### Task 2.1: `types.py`, `models.py`, `correlation.py` — DONE (pending human commit)
+
+Files created: `engine/types.py`, `engine/models.py`, `engine/correlation.py`,
+`tests/unit/test_correlation.py`, `tests/unit/test_models.py`; modified
+`STATUS.md`.
+
+Implemented:
+- `engine/types.py`: `SimConfig`, `MarketModel`, `SimResult` and supporting
+  dataclasses (`RiskMetrics`, `ComponentCVaR`, `FanData`, `Histogram`,
+  `Telemetry`).
+- `engine/models.py`: `JumpParams`, `Distribution`, `SimulationRequest`, `Target`,
+  `AssetShock`, `CorrOverride`, `ShockSpec` matching Sections 9.1 and 10.2.
+- `engine/correlation.py`: host `float64` Cholesky, `blend_correlation`, Higham
+  nearest-PSD repair with `1e-10` relative Frobenius tolerance, 200 max
+  iterations, `1e-8` eigenvalue floor, symmetrization and `repair_distance`
+  reporting; typed `CorrelationError` hierarchy including
+  `CorrelationRepairError` for distance cap rejection (`MAX_REPAIR_DISTANCE =
+  0.25`).
+- Tests cover the indefinite fixture repair, valid-matrix identity, `corr_blend`
+  at 0 / 0.5 / 1.0 factoring via Cholesky, typed rejection above 0.25 distance,
+  and Pydantic validation of `SimulationRequest`, `ShockSpec` and related models.
+
+Note: the indefinite fixture's Higham repair distance is about 0.98, which is
+above 0.25. Therefore `repair_correlation` reports the distance by default and
+enforces rejection when `max_repair_distance` is supplied (tested with
+`MAX_REPAIR_DISTANCE`).
+
+Done when command: `make lint typecheck test-ci` (Task 2.1 matrix tests pass).
+
+Real terminal output:
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+15 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 7 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+............................................                             [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/models.py           60      0   100%
+engine/types.py           115      6    95%   39, 57, 64, 66, 69-70
+-----------------------------------------------------
+TOTAL                     355     12    97%
+Coverage XML written to file coverage.xml
+44 passed in 1.48s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/models.py           60      0   100%
+engine/types.py           115      6    95%   39, 57, 64, 66, 69-70
+-----------------------------------------------------
+TOTAL                     355     12    97%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                   0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py      0      0   100%
+---------------------------------------------------
+TOTAL                    0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 97% total, `correlation.py` 94%,
+`models.py` 100%, `types.py` 95%). Stage 2 Task 2.2 not started.
