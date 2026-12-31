@@ -331,7 +331,7 @@ def test_student_t_run_simulation_finite_shapes_and_deterministic() -> None:
     assert first.clipped_returns == second.clipped_returns
 
 
-def test_student_t_sampler_validation_and_jump_not_implemented() -> None:
+def test_student_t_sampler_validation() -> None:
     market = _market()
     gaussian_config = SimConfig(n_paths=64, n_steps=2, dtype="float64", device="cpu")
     with pytest.raises(ValueError, match="student_t"):
@@ -341,13 +341,3 @@ def test_student_t_sampler_validation_and_jump_not_implemented() -> None:
         StudentTReturnSampler(np, student_config, market, batch_size=0)
     with pytest.raises(ValueError, match="batch_size"):
         StudentTReturnSampler(np, student_config, market, batch_size=BLOCK_SIZE + 1)
-
-    jump_config = SimConfig(
-        n_paths=64,
-        n_steps=2,
-        dtype="float64",
-        device="cpu",
-        distribution=Distribution(kind="jump"),
-    )
-    with pytest.raises(NotImplementedError, match="jump"):
-        run_simulation(jump_config, market)

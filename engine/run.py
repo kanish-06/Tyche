@@ -16,6 +16,7 @@ from engine.kernel import (
     ChunkResult,
     FanRecorder,
     GaussianReturnSampler,
+    JumpDiffusionReturnSampler,
     ReturnSampler,
     StudentTReturnSampler,
     run_chunk,
@@ -67,8 +68,6 @@ def run_simulation(
     if config.n_steps < 1:
         raise ValueError("n_steps must be at least 1.")
     kind = config.distribution.kind
-    if kind == "jump":
-        raise NotImplementedError("Merton jump-diffusion is not implemented until Task 3.2.")
 
     xp = get_xp(config.device)
     backend_dtype = getattr(xp, config.dtype)
@@ -97,8 +96,16 @@ def run_simulation(
                 block_id=block_id,
                 batch_size=batch_size,
             )
-        else:
+        elif kind == "student_t":
             sampler = StudentTReturnSampler(
+                xp,
+                config,
+                market,
+                block_id=block_id,
+                batch_size=batch_size,
+            )
+        else:
+            sampler = JumpDiffusionReturnSampler(
                 xp,
                 config,
                 market,

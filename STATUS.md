@@ -963,4 +963,136 @@ uv run pytest -m gpu
 ```
 
 Exit code: 0. Includes the new `tests/gpu/test_student_t_gpu.py` tests.
-Task 3.2 (Merton jump-diffusion) not started.
+
+### Task 3.2: Merton jump-diffusion with common arrivals — DONE (pending human commit)
+
+Files created:
+- `tests/unit/test_jump_diffusion.py`
+- `tests/gpu/test_jump_diffusion_gpu.py`
+
+Files modified:
+- `engine/kernel.py`: added `JumpDiffusionReturnSampler`.
+- `engine/run.py`: selects `JumpDiffusionReturnSampler` when
+  `Distribution.kind == "jump"`; `mean_terminal` remains computed for
+  jump-diffusion (only Student-t disables it).
+- `tests/unit/test_student_t.py`: replaced the Task 3.1 placeholder expecting
+  `NotImplementedError` for jump runs with the sampler-validation test now
+  that Task 3.2 implements jump-diffusion.
+- `STATUS.md`.
+
+Implementation notes:
+- Verified installed generator signatures before implementation:
+  NumPy 2.6.0 `Generator.poisson(lam=1.0, size=None)` and CuPy 14.3.0
+  `Generator.poisson(lam=1.0, size=None)`.
+- `JumpDiffusionReturnSampler` follows Section 6.4:
+  - Stream 0: correlated diffusion normals `epsilon = z @ L.T`.
+  - Stream 2: common per-path crash counts `K_t ~ Poisson(lambda * dt)`.
+  - Stream 3: independent per-asset jump normals `eta ~ N(0, 1)`.
+  - Drift compensator `kappa = exp(mu_j + sigma_j^2 / 2) - 1`, with
+    `-lambda * kappa * dt` in the drift.
+  - Jump term `K_t * mu_j + sqrt(K_t) * sigma_j * eta`; `K_t` is broadcast
+    across assets while each asset gets its own `eta`.
+  - Every step draws full blocks from each stream and slices to the batch.
+  - Log returns are clipped to `[-5, 5]` with clip counts exposed through
+    `clipped_returns` and accumulated into telemetry like Student-t.
+- With `lambda=0`, counts are zero and the jump sampler is exactly equal to
+  the Gaussian sampler when both use the same seeded stream-0 noise.
+- Default jump parameters (`lambda=0.5`, `mu_j=-0.10`, `sigma_j=0.08`)
+  produce negative skew in 1-day log returns.
+
+Tests cover:
+- `lambda=0` exact equality with Gaussian shared noise (returns and
+  terminal/drawdown arrays).
+- Default jump parameters give negative 1-day log-return skew per asset.
+- Common arrival counts are shared across assets; per-asset jump sizes are
+  independently drawn and match the stream 2/3 reference reconstruction.
+- Exact formula reconstruction including the drift compensator.
+- Clipping to `[-5, 5]` and clip-count parity between sampler and telemetry.
+- Deterministic repeat with the same seed and `mean_terminal` computed for
+  jump-diffusion.
+- Validation of distribution kind and batch size.
+- GPU versions of zero-lambda parity, negative skew, common counts,
+  deterministic simulation with `mean_terminal`, and clipping telemetry.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+33 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 13 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 56%]
+........................................................                 [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          229      8    97%   66, 68, 107, 112, 200, 252, 291, 401
+engine/metrics.py         156     16    90%   33-36, 43-45, 120, 135, 195, 248, 303, 305, 307, 310, 316
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              86      4    95%   174-177
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     967     43    96%
+Coverage XML written to file coverage.xml
+128 passed, 23 deselected in 37.48s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          229      8    97%   66, 68, 107, 112, 200, 252, 291, 401
+engine/metrics.py         156     16    90%   33-36, 43-45, 120, 135, 195, 248, 303, 305, 307, 310, 316
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              86      4    95%   174-177
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     967     43    96%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 96% total, `kernel.py` 97%,
+`run.py` 95%).
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+.......................                                                  [100%]
+23 passed, 128 deselected in 8.00s
+```
+
+Exit code: 0. Includes the new `tests/gpu/test_jump_diffusion_gpu.py` tests.
+
+Task 3.3 (`shocks.py`) not started.

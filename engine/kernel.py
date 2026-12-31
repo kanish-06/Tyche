@@ -1,4 +1,4 @@
-"""Streaming Monte Carlo kernel, Gaussian return sampling and fan recording."""
+"""Streaming Monte Carlo kernel, return sampling and fan recording."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from engine.correlation import cholesky
 from engine.noise import (
     BLOCK_SIZE,
     STREAM_CHI_SQUARE,
+    STREAM_JUMP_COUNTS,
+    STREAM_JUMP_SIZES,
     STREAM_NORMALS,
     draw_chi_square,
     make_generator,
@@ -275,6 +277,116 @@ class StudentTReturnSampler:
         scale = self._path_scale if self._path_scale is not None else self._daily_tail_scale()
         returns *= scale[:, None]
         returns += self._drift_step
+
+        clipped_mask = (returns < MIN_LOG_RETURN) | (returns > MAX_LOG_RETURN)
+        self._clipped = self._clipped + self._xp.sum(clipped_mask, dtype=self._xp.int64)
+        self._xp.clip(returns, MIN_LOG_RETURN, MAX_LOG_RETURN, out=returns)
+        return returns
+
+    @property
+    def clipped_returns(self) -> int:
+        """Return the cumulative number of clipped log-return entries."""
+        if self._xp is np:
+            return int(self._clipped)
+        return int(self._xp.asnumpy(self._clipped))
+
+
+class JumpDiffusionReturnSampler:
+    """Generate correlated Merton jump-diffusion log returns with common arrivals.
+
+    Diffusion normals use stream 0, common market crash counts ``K_t`` use
+    stream 2, and independent per-asset jump normals ``eta`` use stream 3. The
+    drift is compensated by ``lambda * kappa`` with
+    ``kappa = exp(mu_j + sigma_j**2 / 2) - 1``. Each step's log returns are
+    clipped to ``[-5, 5]`` and the number of clipped entries is tracked.
+    """
+
+    def __init__(
+        self,
+        xp: ModuleType,
+        config: SimConfig,
+        market: MarketModel,
+        *,
+        block_id: int = 0,
+        batch_size: int = BLOCK_SIZE,
+    ) -> None:
+        distribution = config.distribution
+        if distribution.kind != "jump":
+            raise ValueError("JumpDiffusionReturnSampler requires distribution.kind == 'jump'.")
+        if not 1 <= batch_size <= BLOCK_SIZE:
+            raise ValueError(f"batch_size must be between 1 and {BLOCK_SIZE}.")
+        self._xp = xp
+        self._batch_size = batch_size
+        self._n_assets = market.n_assets
+        self._dtype = getattr(xp, config.dtype)
+        jump = distribution.jump
+        dt = 1.0 / TRADING_DAYS_PER_YEAR
+        self._lambda_dt = jump.lam * dt
+        self._mu_j: Any = xp.asarray(jump.mu_j, dtype=self._dtype)
+        self._sigma_j: Any = xp.asarray(jump.sigma_j, dtype=self._dtype)
+        self._generator: Any = make_generator(
+            xp,
+            config.seed,
+            block_id,
+            STREAM_NORMALS,
+        )
+        self._count_generator: Any = make_generator(
+            xp,
+            config.seed,
+            block_id,
+            STREAM_JUMP_COUNTS,
+        )
+        self._jump_generator: Any = make_generator(
+            xp,
+            config.seed,
+            block_id,
+            STREAM_JUMP_SIZES,
+        )
+        factor = cholesky(market.corr)
+        factor_t = np.ascontiguousarray(factor.T, dtype=np.float64)
+        kappa = math.exp(jump.mu_j + 0.5 * jump.sigma_j**2) - 1.0
+        drift = (market.mu - 0.5 * market.sigma**2 - jump.lam * kappa) * dt
+        vol = market.sigma * np.sqrt(dt)
+        self._drift_step: Any = xp.asarray(drift, dtype=self._dtype)
+        self._vol_step: Any = xp.asarray(vol, dtype=self._dtype)
+        self._chol_t: Any = xp.asarray(factor_t, dtype=self._dtype)
+        self._clipped: Any = xp.zeros((), dtype=xp.int64)
+
+    def log_returns(self, step: int) -> Any:
+        """Return correlated jump-diffusion log returns clipped to ``[-5, 5]``."""
+        del step
+        normals = self._xp.empty(
+            (BLOCK_SIZE, self._n_assets),
+            dtype=self._dtype,
+        )
+        self._generator.standard_normal(
+            size=(BLOCK_SIZE, self._n_assets),
+            dtype=self._dtype,
+            out=normals,
+        )
+        correlated = normals[: self._batch_size] @ self._chol_t
+
+        counts = self._count_generator.poisson(self._lambda_dt, size=BLOCK_SIZE)
+        jump_counts = self._xp.asarray(
+            counts[: self._batch_size],
+            dtype=self._dtype,
+        )
+        jump_normals = self._xp.empty(
+            (BLOCK_SIZE, self._n_assets),
+            dtype=self._dtype,
+        )
+        self._jump_generator.standard_normal(
+            size=(BLOCK_SIZE, self._n_assets),
+            dtype=self._dtype,
+            out=jump_normals,
+        )
+
+        returns = self._drift_step + self._vol_step * correlated
+        jump_term = (
+            jump_counts[:, None] * self._mu_j
+            + self._xp.sqrt(jump_counts)[:, None] * self._sigma_j * jump_normals[: self._batch_size]
+        )
+        returns += jump_term
 
         clipped_mask = (returns < MIN_LOG_RETURN) | (returns > MAX_LOG_RETURN)
         self._clipped = self._clipped + self._xp.sum(clipped_mask, dtype=self._xp.int64)
