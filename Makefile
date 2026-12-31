@@ -1,4 +1,4 @@
-.PHONY: install format lint typecheck test test-gpu pre-commit
+.PHONY: install format lint typecheck test test-ci test-gpu pre-commit
 
 install:
 	uv sync --all-groups
@@ -16,6 +16,14 @@ typecheck:
 
 test:
 	uv run pytest
+
+test-ci:
+	uv run pytest -m "not gpu and not network and not llm" \
+		--cov=engine --cov=api --cov=copilot \
+		--cov-report=term-missing --cov-report=xml
+	uv run coverage report --include="engine/*" --fail-under=90
+	uv run coverage report --include="api/*" --fail-under=80
+	uv run coverage report --include="copilot/*" --fail-under=80
 
 test-gpu:
 	uv run pytest -m gpu

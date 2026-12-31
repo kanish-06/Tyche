@@ -50,6 +50,71 @@ uv run pytest
 
 Exit code: 0.
 
-### Task 1.2: CI — NOT STARTED
+### Task 1.2: CI workflow — DONE
+
+Files: created `.github/workflows/ci.yml`; modified `Makefile` (added `test-ci`
+target), `.gitignore` (ignores `coverage.xml`), and `STATUS.md`.
+
+CI runs on `ubuntu-latest` with `uv` pinned to `0.13.15` and Python 3.12. It runs
+`uv sync --locked --all-groups` (CPU-only; the optional `[gpu]` extra is not
+installed), then `make lint typecheck test-ci`. The `test-ci` target excludes
+`gpu`, `network` and `llm` markers and enforces coverage thresholds of 90% for
+`engine/` and 80% for `api/` and `copilot/`.
+
+Done when: green workflow on a clean clone. Locally verified the workflow commands
+with `uv sync --locked --all-groups && make lint typecheck test-ci`.
+
+Real terminal output:
+
+```text
+$ uv sync --locked --all-groups && make lint typecheck test-ci
+Resolved 51 packages in 23ms
+Checked 36 packages in 7ms
+uv run ruff format --check .
+8 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 3 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+.                                                                        [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                  Stmts   Miss  Cover   Missing
+---------------------------------------------------
+api/__init__.py           0      0   100%
+copilot/__init__.py       0      0   100%
+engine/__init__.py        0      0   100%
+---------------------------------------------------
+TOTAL                     0      0   100%
+Coverage XML written to file coverage.xml
+1 passed in 0.07s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                 Stmts   Miss  Cover   Missing
+--------------------------------------------------
+engine/__init__.py       0      0   100%
+--------------------------------------------------
+TOTAL                    0      0   100%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name                 Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                    0      0   100%
+```
+
+Exit code: 0.
+
+Note: the GitHub Actions workflow has not yet run remotely; the human must commit
+and push for CI to run on GitHub.
 
 ### Task 1.3: `backend.py` — NOT STARTED
