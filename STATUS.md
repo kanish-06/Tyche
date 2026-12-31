@@ -1370,3 +1370,137 @@ Exit code: 0.
 
 All engine tests pass, `engine/` coverage is 96% (>=90%), and GPU tests pass.
 Stage 4 not started.
+
+---
+
+## Stage 4 — Task 4.1: Memory planner, multi-block chunking and OOM retry
+
+Files created:
+- `engine/memory.py`
+- `tests/unit/test_memory.py`
+- `tests/gpu/test_chunking_gpu.py`
+
+Files modified:
+- `engine/run.py`
+- `engine/kernel.py`
+- `engine/noise.py` (re-exports `BLOCK_SIZE` from `engine.memory`)
+
+Implementation notes:
+- Inspector check first (Rule R1): CuPy 14.3.0 exposes
+  `MemoryPool.set_limit(size=..., fraction=...)`, `free_all_blocks()`,
+  `free_bytes()`, `used_bytes()`, `total_bytes()`, `Device().mem_info`,
+  and `cupy.cuda.memory.OutOfMemoryError` (subclass of `MemoryError`).
+- `engine/memory.py` defines `BLOCK_SIZE = 65_536`,
+  `MAX_BLOCKS_PER_CHUNK = 16`, `MEMORY_SAFETY_FRACTION = 0.6`,
+  `POOL_LIMIT_FRACTION = 0.8`, typed `InsufficientMemoryError`,
+  `plan_chunk_size()`, `estimate_fixed_bytes()`, and CuPy pool helpers
+  (`configure_gpu_memory_pool`, `free_pool_blocks`, `available_device_bytes`).
+- `plan_chunk_size()` uses the Section 8.3 formula with fixed result/sort/fan
+  bytes, caps at 16 blocks, and raises `InsufficientMemoryError` below one block.
+- `engine/run.py` uses `plan_chunk_size()` multi-block chunks on GPU and
+  per-block sampler composition (`_MultiBlockSampler`) so 1, 4 and 16 block
+  chunks produce matching results.
+- CuPy OOM retry frees pool blocks, halves the block count and restarts the
+  entire run from offset 0; at one block it raises `InsufficientMemoryError`
+  and never falls back to CPU.
+- Peak VRAM is tracked from the CuPy pool through chunk execution and metric
+  aggregation; `chunk_size` and `n_chunks` are reported in telemetry.
+- Pool blocks are released in a `finally` in `simulate()` and
+  `run_simulation()`; the pool limit is set to 80% of total VRAM before runs.
+- Added tests for planner block counts/cap/error, pool helpers with a fake
+  backend, 1/4/16-block invariance, 100k-prefix invariance, mocked OOM retry
+  and restart, 1-block typed error, invalid overrides, and the GPU 10M run.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+40 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 16 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 42%]
+........................................................................ [ 84%]
+...........................                                              [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                   1342     63    95%
+Coverage XML written to file coverage.xml
+171 passed, 26 deselected in 28.80s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                   1342     63    95%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Engine coverage is 95% (>=90% gate), `memory.py` 90%,
+`kernel.py` 96%, `run.py` 93%.
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+..
+[stage4 10M x 252 x 4 float32] device=NVIDIA GeForce RTX 4050 Laptop GPU elapsed_ms=15209.7 paths_per_sec=657,477 peak_vram_mb=1325.5 chunk_size=1048576 n_chunks=10
+........................                                               [100%]
+26 passed, 171 deselected in 20.67s
+```
+
+Exit code: 0. The 10M × 252 × 4 float32 run completed on the RTX 4050 laptop
+GPU in 15209.7 ms (657,477 paths/s) with peak VRAM recorded as 1325.5 MiB,
+using 1,048,576-path chunks in 10 chunks.
+
+Task 4.1 done; Task 4.2 not started.

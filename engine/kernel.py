@@ -10,6 +10,7 @@ from typing import Any, Literal, Protocol
 import numpy as np
 
 from engine.correlation import cholesky
+from engine.memory import MAX_BLOCKS_PER_CHUNK
 from engine.noise import (
     BLOCK_SIZE,
     STREAM_CHI_SQUARE,
@@ -38,6 +39,11 @@ class ReturnSampler(Protocol):
     @property
     def clipped_returns(self) -> int:
         """Return the number of log-return entries clipped so far."""
+        ...
+
+    @property
+    def batch_size(self) -> int:
+        """Return the number of paths this sampler produces per step."""
         ...
 
 
@@ -174,6 +180,11 @@ class GaussianReturnSampler:
         """Return zero because Gaussian returns are never clipped."""
         return 0
 
+    @property
+    def batch_size(self) -> int:
+        """Return the number of paths produced per step."""
+        return self._batch_size
+
 
 class StudentTReturnSampler:
     """Generate correlated variance-matched Student-t log returns.
@@ -293,6 +304,11 @@ class StudentTReturnSampler:
             return int(self._clipped)
         return int(self._xp.asnumpy(self._clipped))
 
+    @property
+    def batch_size(self) -> int:
+        """Return the number of paths produced per step."""
+        return self._batch_size
+
 
 class JumpDiffusionReturnSampler:
     """Generate correlated Merton jump-diffusion log returns with common arrivals.
@@ -405,6 +421,11 @@ class JumpDiffusionReturnSampler:
             return int(self._clipped)
         return int(self._xp.asnumpy(self._clipped))
 
+    @property
+    def batch_size(self) -> int:
+        """Return the number of paths produced per step."""
+        return self._batch_size
+
 
 def run_chunk(
     xp: ModuleType,
@@ -415,8 +436,11 @@ def run_chunk(
     batch_size: int,
 ) -> ChunkResult:
     """Simulate one chunk of paths, holding only the current time step in memory."""
-    if not 1 <= batch_size <= BLOCK_SIZE:
-        raise ValueError(f"batch_size must be between 1 and {BLOCK_SIZE}.")
+    max_chunk_size = MAX_BLOCKS_PER_CHUNK * BLOCK_SIZE
+    if not 1 <= batch_size <= max_chunk_size:
+        raise ValueError(f"batch_size must be between 1 and {max_chunk_size}.")
+    if batch_size > sampler.batch_size:
+        raise ValueError("batch_size must not exceed the sampler batch_size.")
 
     backend_dtype = getattr(xp, config.dtype)
     holdings = xp.empty((batch_size, market.n_assets), dtype=backend_dtype)

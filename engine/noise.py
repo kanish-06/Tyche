@@ -8,7 +8,8 @@ from typing import Any, Literal
 
 import numpy as np
 
-BLOCK_SIZE = 65_536
+from engine.memory import BLOCK_SIZE as BLOCK_SIZE
+
 STREAM_NORMALS = 0
 STREAM_CHI_SQUARE = 1
 STREAM_JUMP_COUNTS = 2
