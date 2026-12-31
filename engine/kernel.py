@@ -2,19 +2,28 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from types import ModuleType
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import numpy as np
 
 from engine.correlation import cholesky
-from engine.noise import BLOCK_SIZE, STREAM_NORMALS, make_generator
+from engine.noise import (
+    BLOCK_SIZE,
+    STREAM_CHI_SQUARE,
+    STREAM_NORMALS,
+    draw_chi_square,
+    make_generator,
+)
 from engine.types import MarketModel, Precision, SimConfig
 
 TRADING_DAYS_PER_YEAR = 252.0
 MAX_FAN_PATHS = 100_000
 MAX_FAN_TIME_POINTS = 253
+MAX_LOG_RETURN = 5.0
+MIN_LOG_RETURN = -MAX_LOG_RETURN
 
 
 class ReturnSampler(Protocol):
@@ -22,6 +31,11 @@ class ReturnSampler(Protocol):
 
     def log_returns(self, step: int) -> Any:
         """Return log returns shaped ``(batch_size, n_assets)`` for ``step``."""
+        ...
+
+    @property
+    def clipped_returns(self) -> int:
+        """Return the number of log-return entries clipped so far."""
         ...
 
 
@@ -151,6 +165,128 @@ class GaussianReturnSampler:
         correlated = normals[: self._batch_size] @ self._chol_t
         returns = self._drift_step + self._vol_step * correlated
         return returns
+
+    @property
+    def clipped_returns(self) -> int:
+        """Return zero because Gaussian returns are never clipped."""
+        return 0
+
+
+class StudentTReturnSampler:
+    """Generate correlated variance-matched Student-t log returns.
+
+    The Student-t variate is built from a shared chi-square scale ``W`` so all
+    assets in a path share the same tail factor. ``tail_mixing="path"`` draws one
+    ``W`` per path for the whole horizon, while ``"daily"`` draws a fresh ``W``
+    at every step. Each step's log returns are clipped to ``[-5, 5]`` and the
+    number of clipped entries is tracked.
+    """
+
+    def __init__(
+        self,
+        xp: ModuleType,
+        config: SimConfig,
+        market: MarketModel,
+        *,
+        block_id: int = 0,
+        batch_size: int = BLOCK_SIZE,
+    ) -> None:
+        distribution = config.distribution
+        if distribution.kind != "student_t":
+            raise ValueError("StudentTReturnSampler requires distribution.kind == 'student_t'.")
+        if not math.isfinite(distribution.df) or distribution.df <= 2.0:
+            raise ValueError("Student-t df must be finite and greater than 2.")
+        if not 1 <= batch_size <= BLOCK_SIZE:
+            raise ValueError(f"batch_size must be between 1 and {BLOCK_SIZE}.")
+        self._xp = xp
+        self._batch_size = batch_size
+        self._n_assets = market.n_assets
+        self._dtype = getattr(xp, config.dtype)
+        self._df = distribution.df
+        self._tail_mixing: Literal["path", "daily"] = distribution.tail_mixing
+        self._generator: Any = make_generator(
+            xp,
+            config.seed,
+            block_id,
+            STREAM_NORMALS,
+        )
+        self._chi_generator: Any | None = None
+        self._path_scale: Any | None = None
+        if self._tail_mixing == "path":
+            chi_square = draw_chi_square(
+                xp,
+                seed=config.seed,
+                block_id=block_id,
+                n_paths=batch_size,
+                df=self._df,
+                dtype=config.dtype,
+            )
+            self._path_scale = self._tail_scale(chi_square)
+        else:
+            self._chi_generator = make_generator(
+                xp,
+                config.seed,
+                block_id,
+                STREAM_CHI_SQUARE,
+            )
+        factor = cholesky(market.corr)
+        factor_t = np.ascontiguousarray(factor.T, dtype=np.float64)
+        dt = 1.0 / TRADING_DAYS_PER_YEAR
+        drift = (market.mu - 0.5 * market.sigma**2) * dt
+        vol = market.sigma * np.sqrt(dt)
+        self._drift_step: Any = xp.asarray(drift, dtype=self._dtype)
+        self._vol_step: Any = xp.asarray(vol, dtype=self._dtype)
+        self._chol_t: Any = xp.asarray(factor_t, dtype=self._dtype)
+        self._clipped: Any = xp.zeros((), dtype=xp.int64)
+
+    def _tail_scale(self, chi_square: Any) -> Any:
+        """Return ``sqrt((df - 2) / W)`` in the configured backend dtype."""
+        numerator = self._xp.asarray(self._df - 2.0, dtype=self._dtype)
+        return self._xp.sqrt(numerator / chi_square)
+
+    def _daily_tail_scale(self) -> Any:
+        """Draw a fresh full chi-square block and return this batch's scale."""
+        if self._chi_generator is None:
+            raise RuntimeError("Daily chi-square generator was not initialized.")
+        chi_square = self._xp.empty(BLOCK_SIZE, dtype=self._dtype)
+        self._chi_generator.standard_gamma(
+            self._df / 2.0,
+            size=BLOCK_SIZE,
+            dtype=self._dtype,
+            out=chi_square,
+        )
+        chi_square *= 2.0
+        return self._tail_scale(chi_square[: self._batch_size])
+
+    def log_returns(self, step: int) -> Any:
+        """Return correlated Student-t log returns clipped to ``[-5, 5]``."""
+        del step
+        normals = self._xp.empty(
+            (BLOCK_SIZE, self._n_assets),
+            dtype=self._dtype,
+        )
+        self._generator.standard_normal(
+            size=(BLOCK_SIZE, self._n_assets),
+            dtype=self._dtype,
+            out=normals,
+        )
+        correlated = normals[: self._batch_size] @ self._chol_t
+        returns = correlated * self._vol_step
+        scale = self._path_scale if self._path_scale is not None else self._daily_tail_scale()
+        returns *= scale[:, None]
+        returns += self._drift_step
+
+        clipped_mask = (returns < MIN_LOG_RETURN) | (returns > MAX_LOG_RETURN)
+        self._clipped = self._clipped + self._xp.sum(clipped_mask, dtype=self._xp.int64)
+        self._xp.clip(returns, MIN_LOG_RETURN, MAX_LOG_RETURN, out=returns)
+        return returns
+
+    @property
+    def clipped_returns(self) -> int:
+        """Return the cumulative number of clipped log-return entries."""
+        if self._xp is np:
+            return int(self._clipped)
+        return int(self._xp.asnumpy(self._clipped))
 
 
 def run_chunk(

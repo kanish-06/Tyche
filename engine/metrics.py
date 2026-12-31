@@ -236,8 +236,13 @@ def compute_risk_metrics(
     initial_value: float,
     ruin_threshold: float = DEFAULT_RUIN_THRESHOLD,
     xp: ModuleType | None = None,
+    compute_mean_terminal: bool = True,
 ) -> RiskMetrics:
-    """Aggregate all scalar risk metrics for one simulation run."""
+    """Aggregate all scalar risk metrics for one simulation run.
+
+    When ``compute_mean_terminal`` is false, ``mean_terminal`` is returned as
+    ``None`` (used by Student-t runs whose terminal mean is not finite).
+    """
     resolved = _resolve_xp(terminal_value, xp)
     if not math.isfinite(initial_value) or initial_value <= 0.0:
         raise ValueError("initial_value must be positive and finite.")
@@ -255,10 +260,12 @@ def compute_risk_metrics(
     var_99, cvar_99 = var_cvar(losses, _ALPHA_99, xp=resolved)
     p10, p50, p90 = terminal_percentiles(terminal, xp=resolved)
     mdd_p50, mdd_p95, mdd_p99 = max_drawdown_percentiles(drawdown, xp=resolved)
-    mean_terminal = _host_scalar(
-        resolved,
-        resolved.sum(terminal, dtype=resolved.float64),
-    ) / float(n_paths)
+    mean_terminal: float | None = None
+    if compute_mean_terminal:
+        mean_terminal = _host_scalar(
+            resolved,
+            resolved.sum(terminal, dtype=resolved.float64),
+        ) / float(n_paths)
 
     return RiskMetrics(
         p10=p10,

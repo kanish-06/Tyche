@@ -12,7 +12,14 @@ import numpy as np
 from numpy.typing import NDArray
 
 from engine.backend import get_device_info, get_xp
-from engine.kernel import ChunkResult, FanRecorder, GaussianReturnSampler, run_chunk
+from engine.kernel import (
+    ChunkResult,
+    FanRecorder,
+    GaussianReturnSampler,
+    ReturnSampler,
+    StudentTReturnSampler,
+    run_chunk,
+)
 from engine.metrics import (
     compute_risk_metrics,
     drawdown_histogram,
@@ -38,6 +45,7 @@ class SimulationOutput:
     fan: FanRecorder
     n_chunks: int
     chunk_size: int
+    clipped_returns: int
 
 
 def _pnl_to_host(xp: ModuleType, pnl: Any) -> NDArray[np.float64]:
@@ -51,13 +59,16 @@ def run_simulation(
     market: MarketModel,
     shock: ShockSpec | None = None,
 ) -> SimulationOutput:
-    """Run a full Gaussian simulation using one-block chunks and return raw paths."""
+    """Run a full simulation using one-block chunks and return raw paths."""
     if shock is not None:
         raise NotImplementedError("Shock specifications are not implemented until Stage 3.")
     if config.n_paths < 1:
         raise ValueError("n_paths must be at least 1.")
     if config.n_steps < 1:
         raise ValueError("n_steps must be at least 1.")
+    kind = config.distribution.kind
+    if kind == "jump":
+        raise NotImplementedError("Merton jump-diffusion is not implemented until Task 3.2.")
 
     xp = get_xp(config.device)
     backend_dtype = getattr(xp, config.dtype)
@@ -73,16 +84,27 @@ def run_simulation(
     )
 
     n_chunks = (config.n_paths + BLOCK_SIZE - 1) // BLOCK_SIZE
+    clipped_returns = 0
     for block_id in range(n_chunks):
         offset = block_id * BLOCK_SIZE
         batch_size = min(BLOCK_SIZE, config.n_paths - offset)
-        sampler = GaussianReturnSampler(
-            xp,
-            config,
-            market,
-            block_id=block_id,
-            batch_size=batch_size,
-        )
+        sampler: ReturnSampler
+        if kind == "gaussian":
+            sampler = GaussianReturnSampler(
+                xp,
+                config,
+                market,
+                block_id=block_id,
+                batch_size=batch_size,
+            )
+        else:
+            sampler = StudentTReturnSampler(
+                xp,
+                config,
+                market,
+                block_id=block_id,
+                batch_size=batch_size,
+            )
         fan.begin_chunk(offset, batch_size)
         chunk: ChunkResult = run_chunk(xp, config, market, sampler, fan, batch_size)
         end = offset + batch_size
@@ -90,6 +112,7 @@ def run_simulation(
         max_drawdown[offset:end] = chunk.max_drawdown
         min_value_ratio[offset:end] = chunk.min_value_ratio
         pnl[offset:end] = _pnl_to_host(xp, chunk.pnl)
+        clipped_returns += sampler.clipped_returns
 
     return SimulationOutput(
         terminal_value=terminal_value,
@@ -99,6 +122,7 @@ def run_simulation(
         fan=fan,
         n_chunks=n_chunks,
         chunk_size=BLOCK_SIZE,
+        clipped_returns=clipped_returns,
     )
 
 
@@ -119,6 +143,7 @@ def simulate(
         initial_value=config.initial_value,
         ruin_threshold=config.ruin_threshold,
         xp=xp,
+        compute_mean_terminal=config.distribution.kind != "student_t",
     )
     terminal64 = xp.asarray(output.terminal_value, dtype=xp.float64)
     losses = xp.asarray(config.initial_value, dtype=xp.float64) - terminal64
@@ -162,6 +187,6 @@ def simulate(
             n_chunks=output.n_chunks,
             precision=precision,
             seed=config.seed,
-            clipped_returns=0,
+            clipped_returns=output.clipped_returns,
         ),
     )

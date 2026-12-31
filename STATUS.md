@@ -821,3 +821,146 @@ Exit code: 0. Includes `tests/gpu/test_kernel_gpu.py`,
 
 `make test test-gpu` passes, including CPU/GPU parity; the CLI demo prints
 VaR/CVaR and all required Stage 2 metrics. Stage 3 not started.
+
+---
+
+## Stage 3: Advanced risk modelling
+
+### Task 3.1: Student-t with both tail mixing modes — DONE (pending human commit)
+
+Files created: `tests/unit/test_student_t.py`, `tests/gpu/test_student_t_gpu.py`.
+Files modified: `engine/kernel.py`, `engine/run.py`, `engine/metrics.py`,
+`STATUS.md`.
+
+Verified installed signatures before implementation (Rule R1): NumPy 2.6.0 and
+CuPy 14.3.0 both expose `Generator.standard_gamma(shape, size=None,
+dtype=float64, out=None)`. Stream 1 (`STREAM_CHI_SQUARE`) draws
+`W = 2 * standard_gamma(df / 2)` using Philox-backed generators.
+
+Implemented:
+- `StudentTReturnSampler` in `engine/kernel.py`:
+  - Variance-matched Student-t log returns:
+    `drift + sigma * sqrt(dt) * (eps @ L.T) * sqrt((df - 2) / W)`.
+  - `W` is shared across all assets in a path.
+  - `tail_mixing="path"` (default): one chi-square draw per path shared across
+    all steps; uses stream 1 via `draw_chi_square`.
+  - `tail_mixing="daily"`: fresh full chi-square block from stream 1 at each
+    step, sliced to the batch size.
+  - Each step's log returns are clipped to `[-5, 5]`; clipped entries are
+    accumulated on device as an int64 scalar and exposed through
+    `clipped_returns` (once per chunk) without a per-step GPU sync.
+  - Rejects non-`student_t` distribution kinds, non-finite/`<= 2` degrees of
+    freedom, and invalid batch sizes.
+- `ReturnSampler` protocol now includes `clipped_returns`; Gaussian sampler
+  reports `0`.
+- `engine/run.py`:
+  - Selects `GaussianReturnSampler` or `StudentTReturnSampler` by
+    `Distribution.kind`; `jump` raises `NotImplementedError` until Task 3.2.
+  - Accumulates per-chunk clip counts into `SimulationOutput.clipped_returns`
+    and `Telemetry.clipped_returns`.
+  - Passes `compute_mean_terminal=False` for Student-t runs.
+- `engine/metrics.py`: `compute_risk_metrics(..., compute_mean_terminal=True)`
+  returns `mean_terminal=None` when disabled, per Section 6.3.
+
+Tests cover:
+- `df=8` simulated 1-step log-return covariance within 3% of target covariance
+  (8 blocks, 524,288 paths, float64, fixed seed 123).
+- `df=4` 1-day CVaR 99% exceeds Gaussian CVaR 99%.
+- `df=100` terminal percentiles within 5% and VaR/CVaR within 10% of Gaussian
+  (1-step, 131,072 paths, fixed seed 2024). These tolerances are test-design
+  bounds for "closely matches", not loosened pre-existing checks.
+- Path vs daily tail mixing: against the same-seed Gaussian sampler, the
+  per-path ratio is identical across assets (shared `W`); path mode keeps that
+  ratio constant across steps while daily mode refreshes it each step. Both
+  modes run multi-step simulations and differ directionally (path CVaR 99%
+  exceeds daily over 20 steps, `df=5`).
+- Clipping to `[-5, 5]`: exact match to clipped reference returns and exact
+  clip counts for both `path` and `daily`, plus telemetry count propagation.
+- `mean_terminal is None` for Student-t and non-`None` for Gaussian.
+- Determinism, output shapes/finiteness, jump `NotImplementedError`, and
+  sampler validation.
+- GPU marker tests: `df=8` covariance within 3% (4 blocks, float64), both tail
+  modes deterministic with `mean_terminal is None`, GPU clipping counted, and
+  full `SimResult` shape/finiteness.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+31 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 13 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 60%]
+................................................                         [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          180      7    96%   64, 66, 105, 110, 198, 250, 289
+engine/metrics.py         156     16    90%   33-36, 43-45, 120, 135, 195, 248, 303, 305, 307, 310, 316
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              86      4    95%   167-170
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     918     42    95%
+Coverage XML written to file coverage.xml
+120 passed, 18 deselected in 32.57s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          180      7    96%   64, 66, 105, 110, 198, 250, 289
+engine/metrics.py         156     16    90%   33-36, 43-45, 120, 135, 195, 248, 303, 305, 307, 310, 316
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              86      4    95%   167-170
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     918     42    95%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 95% total, `kernel.py` 96%,
+`run.py` 95%, `metrics.py` 90%).
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+..................                                                       [100%]
+18 passed, 120 deselected in 16.00s
+```
+
+Exit code: 0. Includes the new `tests/gpu/test_student_t_gpu.py` tests.
+Task 3.2 (Merton jump-diffusion) not started.
