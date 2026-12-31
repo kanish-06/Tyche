@@ -1504,3 +1504,128 @@ GPU in 15209.7 ms (657,477 paths/s) with peak VRAM recorded as 1325.5 MiB,
 using 1,048,576-path chunks in 10 chunks.
 
 Task 4.1 done; Task 4.2 not started.
+
+## Stage 4, Task 4.2 — Market data (`engine/market_data.py`)
+
+Date: 2026-12-31
+
+Implementation notes:
+- Inspector check first (Rule R1): installed `pandas 3.1.2`
+  (`read_parquet`, `to_parquet`, `corr`, `cov`, `std`), `pyarrow 27.0.0`,
+  and `yfinance 1.9.0` (`download(... auto_adjust=True ...)`,
+  `Ticker.get_info()`). Added `yfinance>=1.9.0` to project dependencies and
+  `pandas-stubs` to dev dependencies so strict mypy checks pandas code.
+- `engine/market_data.py` implements Section 6.1 calibration from daily log
+  returns: annualized `sigma`, Pearson `corr`, `cov = corr * outer(sigma, sigma)`,
+  historical arithmetic drift, and `shrunk` / `historical` / `risk_free`
+  `drift_mode` options.
+- Live fetch calls yfinance with `auto_adjust=True`, defaults to 3 years and
+  accepts 1–20 unique tickers. Dates are inner-joined; tickers with no usable
+  data raise `TickerDataError` naming the ticker(s), and fewer than 252 shared
+  daily rows raises `InsufficientHistoryError`.
+- Parquet cache lives in `data/cache/`, keyed by sorted tickers and date range
+  with a 24-hour TTL. Provenance is explicit via
+  `source: Literal["live", "cache", "stale_cache", "synthetic"]` plus
+  `warnings`. Offline fallback order is fresh cache → stale cache (flagged) →
+  deterministic synthetic data (flagged, never silent).
+- Sector resolution checks `data/sectors.csv` first, then yfinance info, then
+  `"Unknown"`. Added a starter `data/sectors.csv` with AAPL, MSFT, TLT, GLD.
+- Added deterministic `tests/fixtures/returns.parquet` (400 daily log-return
+  rows for AAPL, MSFT, TLT, GLD) and whitelisted it in `.gitignore`.
+- Added offline tests in `tests/unit/test_market_data.py` for calibration
+  math/drift modes, inner-join alignment, insufficient history rejection,
+  missing ticker rejection by name, cache hit, stale-cache fallback, flagged
+  synthetic fallback, sector resolution order, yfinance parsing/error wrapping,
+  and malformed cache/CSV handling. The optional live test is marked
+  `@pytest.mark.network`.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+42 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 17 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+......................................................                   [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py     270      2    99%   173, 184
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                   1612     65    96%
+Coverage XML written to file coverage.xml
+198 passed, 27 deselected in 30.65s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py     270      2    99%   173, 184
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                   1612     65    96%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Engine coverage is 96% (>=90% gate), `market_data.py` 99%
+(missing only the MultiIndex-Series fallback and a direct-column fallback),
+and 198 offline tests passed.
+
+Optional network test (not part of the offline CI gate):
+
+```text
+$ uv run pytest tests/unit/test_market_data.py -m network -q
+.                                                                        [100%]
+```
+
+Exit code: 0.
+
+Task 4.2 done; Task 4.3 not started. Awaiting human commit and approval.

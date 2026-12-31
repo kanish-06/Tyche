@@ -27,6 +27,7 @@ out/
 # Local data and generated artifacts
 data/cache/
 *.parquet
+!tests/fixtures/returns.parquet
 
 # OS / editor
 .DS_Store
