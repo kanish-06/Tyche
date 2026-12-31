@@ -323,4 +323,106 @@ TOTAL                    0      0   100%
 ```
 
 Exit code: 0. Coverage gates pass (engine 97% total, `correlation.py` 94%,
-`models.py` 100%, `types.py` 95%). Stage 2 Task 2.2 not started.
+`models.py` 100%, `types.py` 95%).
+
+### Task 2.2: `engine/noise.py` with block seeding — DONE (pending human commit)
+
+Files created: `engine/noise.py`, `tests/unit/test_noise.py`,
+`tests/gpu/test_noise_gpu.py`; modified `STATUS.md`.
+
+Verified installed signatures before implementation (NumPy 2.6.0, CuPy 14.3.0):
+- `np.random.Generator.standard_normal(size=None, dtype=float64, out=None)`
+- `np.random.Generator.standard_gamma(shape, size=None, dtype=float64, out=None)`
+- `np.random.Generator.poisson(lam=1.0, size=None)` returns `int64`
+- `cp.random.Generator` has the same three signatures; `poisson` returns `int64`
+  and does not accept a `dtype` keyword.
+- CuPy `standard_normal(out=...)` and `standard_gamma(..., out=...)` require a
+  matching `dtype=` argument; a `float32` out array with default `float64`
+  raises `TypeError`. The implementation passes both `dtype` and `out`.
+- Bit generators: `np.random.Philox` and `cp.random.Philox4x3210`, both seeded
+  with the integer derived from `np.random.SeedSequence([seed, block_id, stream_id])`.
+
+Implemented:
+- `BLOCK_SIZE = 65_536`; stream constants `STREAM_NORMALS = 0`,
+  `STREAM_CHI_SQUARE = 1`, `STREAM_JUMP_COUNTS = 2`, `STREAM_JUMP_SIZES = 3`.
+- `derive_seed`, `make_generator`, `draw_normals`, `draw_chi_square`,
+  `draw_jump_counts`, `draw_jump_sizes`.
+- Every draw allocates and fills a full `BLOCK_SIZE` block, then slices to
+  `n_paths`, so one block and four blocks match on the first paths.
+- CPU uses `np.random.Philox`; GPU uses `cp.random.Philox4x3210` via the
+  backend module passed as `xp` (no eager CuPy import in `engine/noise.py`).
+- Tests cover same-seed determinism, 1-block vs 4-block equality, full-block
+  draw/slice invariance, the `float32` CPU `Generator` dtype regression path
+  (including `np.random.default_rng`), all four independent stream IDs,
+  chi-square/jump-count behavior, GPU determinism/invariance/streams, and
+  invalid-argument errors.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+18 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 8 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+......................................................                   [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/types.py           115      6    95%   39, 57, 64, 66, 69-70
+-----------------------------------------------------
+TOTAL                     419     13    97%
+Coverage XML written to file coverage.xml
+54 passed, 6 deselected in 1.97s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/types.py           115      6    95%   39, 57, 64, 66, 69-70
+-----------------------------------------------------
+TOTAL                     419     13    97%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                     0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 97% total, `noise.py` 98%).
+The one uncovered line is the GPU bit-generator branch in `make_generator`,
+which is covered by the GPU test.
+
+#### Real output of GPU noise test
+
+```text
+$ uv run pytest -m gpu tests/gpu/test_noise_gpu.py
+......                                                                   [100%]
+6 passed in 11.50s
+```
+
+Exit code: 0. Task 2.3 not started.
