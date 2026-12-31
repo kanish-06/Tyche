@@ -2355,3 +2355,74 @@ TOTAL                     0      0   100%
 ```
 
 All gates pass. Task 6.1 complete; ready for Task 6.2 (Portfolio builder).
+
+### Task 6.2: Portfolio builder — DONE
+
+Files created:
+- `web/src/lib/simulation.ts` — type-safe helpers, validation, balanceWeights, toSimulateRequest
+- `web/src/components/PortfolioBuilder.tsx` — full portfolio builder with ticker rows, weight sliders, simulation params
+- `web/src/components/PortfolioBuilder.test.tsx` — unit tests for utility functions
+- `web/src/lib/simulation.test.ts` — unit tests for simulation helpers
+- `web/jest.config.js`, `web/jest.setup.js`, `web/tsconfig.jest.json` — Jest test config
+
+Files modified:
+- `web/src/app/page.tsx` — replaced landing shell with PortfolioBuilder component
+- `web/package.json` — added test dependencies and `test` script
+
+Done when commands and real outputs:
+
+**`npm test` (inside web/):**
+```
+Test Suites: 2 passed, 2 total
+Tests:       36 passed, 36 total
+Snapshots:   0 total
+Time:        1.774 s
+Ran all test suites.
+```
+
+**`npm run lint` (inside web/):**
+```
+✔ No ESLint warnings or errors
+```
+
+**`npm run build` (inside web/):**
+```
+▲ Next.js 14.2.35
+Creating an optimized production build ...
+✓ Compiled successfully
+Linting and checking validity of types ...
+Collecting page data ...
+Generating static pages (0/4) ...
+Generating static pages (1/4)
+Generating static pages (2/4)
+Generating static pages (3/4)
+✓ Generating static pages (4/4)
+Finalizing page optimization ...
+Route (app)                              Size     First Load JS
+┌ ○ /                                    138 B          87.4 kB
+└ ○ /_not-found                          873 B          88.1 kB
++ First Load JS shared by all            87.2 kB
+  ├ chunks/117-e5476d4bdcce692a.js       31.7 kB
+  ├ chunks/fd9d1056-749e5812300142af.js  53.6 kB
+  └ other shared chunks (total)          1.86 kB
+```
+
+**`make lint typecheck test-ci` (repo root):**
+```
+uv run ruff format --check .
+60 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 29 source files
+uv run pytest -m "not gpu and not network and not llm" ...
+257 passed, 6 skipped, 1 deselected, 26 warnings in 46.32s
+uv run coverage report --include="engine/*" --fail-under=90
+TOTAL                    1612     65    96%
+uv run coverage report --include="api/*" --fail-under=80
+TOTAL                           595     50    92%
+uv run coverage report --include="copilot/*" --fail-under=80
+TOTAL                     0      0   100%
+```
+
+All gates pass. Task 6.2 complete; ready for Task 6.3 (Fan chart and loss histogram).
