@@ -1629,3 +1629,164 @@ $ uv run pytest tests/unit/test_market_data.py -m network -q
 Exit code: 0.
 
 Task 4.2 done; Task 4.3 not started. Awaiting human commit and approval.
+
+## Stage 4, Task 4.3 — Benchmarks (`benchmarks/run_bench.py`)
+
+Date: 2026-12-31
+
+Implementation notes:
+- `benchmarks/run_bench.py` benchmarks 4 assets × 252 steps in `float32`
+  at 100k, 1M and 10M paths using `engine.run.simulate` (end-to-end time
+  includes random number generation, chunking, metrics and histograms).
+- Each configuration runs 1 warm-up and then the median of 5 measured runs.
+  The CPU 10M case uses 1 measured run, is flagged as single-run in JSON and
+  Markdown, and is skippable with `--skip-slow`.
+- GPU timing calls `cp.cuda.Device().synchronize()` after `simulate()` and
+  before stopping the timer.
+- Environment metadata records GPU driver, CuPy version, CUDA version, CPU
+  model, BLAS thread count/library, NumPy and Python versions. Added
+  `threadpoolctl` to dev dependencies for active BLAS-thread detection.
+- Writes a timestamped JSON payload to `benchmarks/results/` (for Stage 5
+  `GET /benchmark`) containing environment, settings, per-run measurements and
+  the rendered Markdown table; `make bench` runs the CLI.
+- `Makefile` now has a `bench` target.
+
+Generated result file:
+`benchmarks/results/bench_20261231T151022Z.json`
+
+Benchmark table produced by `make bench`:
+
+| Paths | NumPy CPU (s) | CuPy GPU (s) | Speedup | GPU paths/s | Peak VRAM (MiB) |
+|---|---|---|---|---|---|
+| 100k | 4.9111 | 0.4581 | 10.72× | 218,292 | 595.3 |
+| 1M | 29.1746 | 1.4310 | 20.39× | 698,832 | 729.7 |
+| 10M | 244.3028* | 15.8156 | 15.45× | 632,286 | 1268.8 |
+
+Hardware: NVIDIA GeForce RTX 4050 Laptop GPU (driver 610.91), 13th Gen
+Intel(R) Core(TM) i5-13420H, BLAS threads 12 (openblas 0.3.34.481.7).
+Software: CuPy 14.3.0, CUDA 13.5, NumPy 2.6.0, Python 3.12.3.
+Settings: 4 assets, 252 steps, float32, seed 42, 1 warm-up run, median of 5
+runs (CPU 10M: 1 run, flagged with `*`). The CPU baseline is NumPy, not an
+optimised Numba or C++ version. `*` marks the single measured CPU run for the
+slow 10M case.
+
+The recorded 1M GPU speedup is 20.39×, above the 10× target, so no additional
+profiling was required.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+43 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 17 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 36%]
+........................................................................ [ 72%]
+......................................................                   [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py     270      2    99%   173, 184
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                   1612     65    96%
+Coverage XML written to file coverage.xml
+198 passed, 27 deselected in 44.23s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py     270      2    99%   173, 184
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                   1612     65    96%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Engine coverage is 96% (>=90% gate).
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+..
+[stage4 10M x 252 x 4 float32] device=NVIDIA GeForce RTX 4050 Laptop GPU elapsed_ms=15304.7 paths_per_sec=653,392 peak_vram_mb=1325.5 chunk_size=1048576 n_chunks=10
+........................                                               [100%]
+26 passed, 199 deselected in 23.91s
+```
+
+Exit code: 0.
+
+#### Real output of `make bench`
+
+```text
+$ make bench
+uv run python benchmarks/run_bench.py
+| Paths | NumPy CPU (s) | CuPy GPU (s) | Speedup | GPU paths/s | Peak VRAM (MiB) |
+|---|---|---|---|---|---|
+| 100k | 4.9111 | 0.4581 | 10.72× | 218,292 | 595.3 |
+| 1M | 29.1746 | 1.4310 | 20.39× | 698,832 | 729.7 |
+| 10M | 244.3028* | 15.8156 | 15.45× | 632,286 | 1268.8 |
+
+Hardware: NVIDIA GeForce RTX 4050 Laptop GPU (driver 610.91), 13th Gen Intel(R) Core(TM) i5-13420H, BLAS threads 12 (openblas 0.3.34.481.7).
+Software: CuPy 14.3.0, CUDA 13.5, NumPy 2.6.0, Python 3.12.3.
+Settings: 4 assets, 252 steps, float32, seed 42, 1 warm-up run, median of 5 runs (CPU 10M: 1 run, flagged with `*`).
+The CPU baseline is NumPy, not an optimised Numba or C++ version.
+* Single measured CPU run for the slow 10M case.
+
+Wrote /home/kanzz_06/just-coz-i-can/Tyche/benchmarks/results/bench_20261231T151022Z.json
+```
+
+Exit code: 0.
+
+**Stage 4 exit gate: PASSED** — `make lint typecheck test-ci`,
+`make test-gpu`, and `make bench` all exited 0. The 1M GPU speedup is
+20.39× (>10× target). Task 4.3 and Stage 4 complete; Stage 5 not started.
+Awaiting human commit/tag and approval.

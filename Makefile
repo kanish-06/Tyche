@@ -1,4 +1,4 @@
-.PHONY: install format lint typecheck test test-ci test-gpu pre-commit
+.PHONY: install format lint typecheck test test-ci test-gpu bench pre-commit
 
 install:
 	uv sync --all-groups
@@ -27,6 +27,9 @@ test-ci:
 
 test-gpu:
 	uv run pytest -m gpu
+
+bench:
+	uv run python benchmarks/run_bench.py
 
 pre-commit:
 	uv run pre-commit run --all-files

@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "timestamp": "2026-12-31T15:10:22.444026Z",
+  "environment": {
+    "gpu_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "gpu_driver": "610.91",
+    "cupy_version": "14.3.0",
+    "cuda_version": "13.5",
+    "cpu_name": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "blas_threads": 12,
+    "blas_library": "openblas 0.3.34.481.7",
+    "numpy_version": "2.6.0",
+    "python_version": "3.12.3",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39"
+  },
+  "settings": {
+    "n_assets": 4,
+    "n_steps": 252,
+    "dtype": "float32",
+    "seed": 42,
+    "initial_value": 100000.0,
+    "warmup_runs": 1,
+    "measured_runs": 5,
+    "slow_cpu_single_run": true,
+    "skip_slow": false
+  },
+  "results": [
+    {
+      "n_paths": 100000,
+      "paths_label": "100k",
+      "cpu_seconds": 4.911123759000475,
+      "cpu_measurements_seconds": [
+        5.643956989999424,
+        4.790666020999197,
+        4.518596178000735,
+        4.911123759000475,
+        4.9619725400007155
+      ],
+      "cpu_measured_runs": 5,
+      "cpu_single_run": false,
+      "cpu_skipped": false,
+      "gpu_seconds": 0.4581020459991123,
+      "gpu_measurements_seconds": [
+        0.42471838100027526,
+        0.4620591169987165,
+        0.5675524209982541,
+        0.452706969997962,
+        0.4581020459991123
+      ],
+      "gpu_measured_runs": 5,
+      "speedup": 10.720589008262127,
+      "gpu_paths_per_sec": 218291.97418645403,
+      "peak_vram_mib": 595.2841796875,
+      "gpu_chunk_size": 1048576,
+      "gpu_n_chunks": 1
+    },
+    {
+      "n_paths": 1000000,
+      "paths_label": "1M",
+      "cpu_seconds": 29.174640744997305,
+      "cpu_measurements_seconds": [
+        27.32721575499818,
+        29.71042513300199,
+        29.174640744997305,
+        29.249374362996605,
+        27.32593108400033
+      ],
+      "cpu_measured_runs": 5,
+      "cpu_single_run": false,
+      "cpu_skipped": false,
+      "gpu_seconds": 1.43095882399939,
+      "gpu_measurements_seconds": [
+        1.7014783169979637,
+        1.7403794699966966,
+        1.341916316003335,
+        1.43095882399939,
+        1.333346163999522
+      ],
+      "gpu_measured_runs": 5,
+      "speedup": 20.38817627432286,
+      "gpu_paths_per_sec": 698832.1279609554,
+      "peak_vram_mib": 729.71044921875,
+      "gpu_chunk_size": 1048576,
+      "gpu_n_chunks": 1
+    },
+    {
+      "n_paths": 10000000,
+      "paths_label": "10M",
+      "cpu_seconds": 244.30280471699734,
+      "cpu_measurements_seconds": [
+        244.30280471699734
+      ],
+      "cpu_measured_runs": 1,
+      "cpu_single_run": true,
+      "cpu_skipped": false,
+      "gpu_seconds": 15.815638238000247,
+      "gpu_measurements_seconds": [
+        18.35871566700007,
+        18.041602597997553,
+        14.175378642001306,
+        15.815638238000247,
+        14.36101563199918
+      ],
+      "gpu_measured_runs": 5,
+      "speedup": 15.44691406319669,
+      "gpu_paths_per_sec": 632285.580228624,
+      "peak_vram_mib": 1268.7705078125,
+      "gpu_chunk_size": 1048576,
+      "gpu_n_chunks": 10
+    }
+  ],
+  "markdown": "| Paths | NumPy CPU (s) | CuPy GPU (s) | Speedup | GPU paths/s | Peak VRAM (MiB) |\n|---|---|---|---|---|---|\n| 100k | 4.9111 | 0.4581 | 10.72\u00d7 | 218,292 | 595.3 |\n| 1M | 29.1746 | 1.4310 | 20.39\u00d7 | 698,832 | 729.7 |\n| 10M | 244.3028* | 15.8156 | 15.45\u00d7 | 632,286 | 1268.8 |\n\nHardware: NVIDIA GeForce RTX 4050 Laptop GPU (driver 610.91), 13th Gen Intel(R) Core(TM) i5-13420H, BLAS threads 12 (openblas 0.3.34.481.7).\nSoftware: CuPy 14.3.0, CUDA 13.5, NumPy 2.6.0, Python 3.12.3.\nSettings: 4 assets, 252 steps, float32, seed 42, 1 warm-up run, median of 5 runs (CPU 10M: 1 run, flagged with `*`).\nThe CPU baseline is NumPy, not an optimised Numba or C++ version.\n* Single measured CPU run for the slow 10M case."
+}
