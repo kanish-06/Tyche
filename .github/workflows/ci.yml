@@ -29,3 +29,31 @@ jobs:
 
       - name: Format, lint, type check, CPU tests and coverage
         run: make lint typecheck test-ci
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: cd web && npm ci
+
+      - name: Export OpenAPI schema
+        run: uv run python web/scripts/export-openapi.py
+
+      - name: Generate TypeScript types
+        run: cd web && npm run gen:types
+
+      - name: Lint web
+        run: cd web && npm run lint
+
+      - name: Build web
+        run: cd web && npm run build

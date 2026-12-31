@@ -1,0 +1,44 @@
+/* Tyche Design Tokens — exact values from PROJECT_PLAN.md §11.2 */
+:root {
+  --bg: #E9EDF0;
+  --surface: #F8FAFB;
+  --ink: #13233A;
+  --muted: #4F5F75;
+  --line: #C3CCD6;
+  --verdigris: #2C7265;
+  --gilt: #8A6A12;
+  --tyrian: #7B2D5C;
+  --bronze: #8C6A43;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #13233A;
+    --surface: #1A2E4A;
+    --ink: #E9EDF0;
+    --muted: #A6B4C8;
+    --line: #34496A;
+    --verdigris: #63B5A3;
+    --gilt: #D9B65A;
+    --tyrian: #D477A8;
+    --bronze: #B8946A;
+    color-scheme: dark;
+  }
+}
+
+/* Utility classes for semantic color usage */
+.text-ink { color: var(--ink); }
+.text-muted { color: var(--muted); }
+.text-verdigris { color: var(--verdigris); }
+.text-gilt { color: var(--gilt); }
+.text-tyrian { color: var(--tyrian); }
+.text-bronze { color: var(--bronze); }
+
+.bg-bg { background-color: var(--bg); }
+.bg-surface { background-color: var(--surface); }
+.bg-verdigris { background-color: var(--verdigris); }
+.bg-gilt { background-color: var(--gilt); }
+.bg-tyrian { background-color: var(--tyrian); }
+.bg-bronze { background-color: var(--bronze); }
+
+.border-line { border-color: var(--line); }

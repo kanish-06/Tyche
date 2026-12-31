@@ -1,4 +1,4 @@
-.PHONY: install format lint typecheck test test-ci test-gpu bench pre-commit
+.PHONY: install format lint typecheck test test-ci test-gpu bench pre-commit web-install web-lint web-build web-gen-types
 
 install:
 	uv sync --all-groups
@@ -33,3 +33,16 @@ bench:
 
 pre-commit:
 	uv run pre-commit run --all-files
+
+# Web targets
+web-install:
+	cd web && npm ci
+
+web-lint:
+	cd web && npm run lint
+
+web-build:
+	cd web && npm run build
+
+web-gen-types:
+	cd web && npm run gen:types

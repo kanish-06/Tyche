@@ -1,0 +1,1489 @@
+{
+  "components": {
+    "schemas": {
+      "AppliedShockResponse": {
+        "additionalProperties": false,
+        "description": "Applied shock correlation metadata per Section 9.5.",
+        "properties": {
+          "corr": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Corr",
+            "type": "array"
+          },
+          "psd_repaired": {
+            "title": "Psd Repaired",
+            "type": "boolean"
+          },
+          "repair_distance": {
+            "title": "Repair Distance",
+            "type": "number"
+          }
+        },
+        "required": [
+          "corr",
+          "psd_repaired",
+          "repair_distance"
+        ],
+        "title": "AppliedShockResponse",
+        "type": "object"
+      },
+      "AssetShock": {
+        "description": "Price, drift and volatility shock applied to matching target assets.",
+        "properties": {
+          "drift_shift": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Drift Shift",
+            "type": "number"
+          },
+          "price_shock": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": -0.9,
+            "title": "Price Shock",
+            "type": "number"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "vol_mult": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 0.25,
+            "title": "Vol Mult",
+            "type": "number"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "title": "AssetShock",
+        "type": "object"
+      },
+      "BenchmarkEnvironment": {
+        "additionalProperties": false,
+        "description": "Benchmark environment metadata.",
+        "properties": {
+          "blas_library": {
+            "title": "Blas Library",
+            "type": "string"
+          },
+          "blas_threads": {
+            "title": "Blas Threads",
+            "type": "integer"
+          },
+          "cpu_name": {
+            "title": "Cpu Name",
+            "type": "string"
+          },
+          "cuda_version": {
+            "title": "Cuda Version",
+            "type": "string"
+          },
+          "cupy_version": {
+            "title": "Cupy Version",
+            "type": "string"
+          },
+          "gpu_driver": {
+            "title": "Gpu Driver",
+            "type": "string"
+          },
+          "gpu_name": {
+            "title": "Gpu Name",
+            "type": "string"
+          },
+          "numpy_version": {
+            "title": "Numpy Version",
+            "type": "string"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "python_version": {
+            "title": "Python Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gpu_name",
+          "gpu_driver",
+          "cupy_version",
+          "cuda_version",
+          "cpu_name",
+          "blas_threads",
+          "blas_library",
+          "numpy_version",
+          "python_version",
+          "platform"
+        ],
+        "title": "BenchmarkEnvironment",
+        "type": "object"
+      },
+      "BenchmarkResponse": {
+        "additionalProperties": false,
+        "description": "GET /benchmark response per Section 9.6.",
+        "properties": {
+          "environment": {
+            "$ref": "#/components/schemas/BenchmarkEnvironment"
+          },
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkResultEntry"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/BenchmarkSettings"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "timestamp",
+          "environment",
+          "settings",
+          "results",
+          "markdown"
+        ],
+        "title": "BenchmarkResponse",
+        "type": "object"
+      },
+      "BenchmarkResultEntry": {
+        "additionalProperties": false,
+        "description": "Single benchmark result entry.",
+        "properties": {
+          "cpu_measured_runs": {
+            "title": "Cpu Measured Runs",
+            "type": "integer"
+          },
+          "cpu_measurements_seconds": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Cpu Measurements Seconds",
+            "type": "array"
+          },
+          "cpu_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Seconds"
+          },
+          "cpu_single_run": {
+            "title": "Cpu Single Run",
+            "type": "boolean"
+          },
+          "cpu_skipped": {
+            "title": "Cpu Skipped",
+            "type": "boolean"
+          },
+          "gpu_chunk_size": {
+            "title": "Gpu Chunk Size",
+            "type": "integer"
+          },
+          "gpu_measured_runs": {
+            "title": "Gpu Measured Runs",
+            "type": "integer"
+          },
+          "gpu_measurements_seconds": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Gpu Measurements Seconds",
+            "type": "array"
+          },
+          "gpu_n_chunks": {
+            "title": "Gpu N Chunks",
+            "type": "integer"
+          },
+          "gpu_paths_per_sec": {
+            "title": "Gpu Paths Per Sec",
+            "type": "number"
+          },
+          "gpu_seconds": {
+            "title": "Gpu Seconds",
+            "type": "number"
+          },
+          "n_paths": {
+            "title": "N Paths",
+            "type": "integer"
+          },
+          "paths_label": {
+            "title": "Paths Label",
+            "type": "string"
+          },
+          "peak_vram_mib": {
+            "title": "Peak Vram Mib",
+            "type": "number"
+          },
+          "speedup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speedup"
+          }
+        },
+        "required": [
+          "n_paths",
+          "paths_label",
+          "cpu_seconds",
+          "cpu_measurements_seconds",
+          "cpu_measured_runs",
+          "cpu_single_run",
+          "cpu_skipped",
+          "gpu_seconds",
+          "gpu_measurements_seconds",
+          "gpu_measured_runs",
+          "speedup",
+          "gpu_paths_per_sec",
+          "peak_vram_mib",
+          "gpu_chunk_size",
+          "gpu_n_chunks"
+        ],
+        "title": "BenchmarkResultEntry",
+        "type": "object"
+      },
+      "BenchmarkSettings": {
+        "additionalProperties": false,
+        "description": "Benchmark settings used for the run.",
+        "properties": {
+          "dtype": {
+            "title": "Dtype",
+            "type": "string"
+          },
+          "initial_value": {
+            "title": "Initial Value",
+            "type": "number"
+          },
+          "measured_runs": {
+            "title": "Measured Runs",
+            "type": "integer"
+          },
+          "n_assets": {
+            "title": "N Assets",
+            "type": "integer"
+          },
+          "n_steps": {
+            "title": "N Steps",
+            "type": "integer"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "skip_slow": {
+            "title": "Skip Slow",
+            "type": "boolean"
+          },
+          "slow_cpu_single_run": {
+            "title": "Slow Cpu Single Run",
+            "type": "boolean"
+          },
+          "warmup_runs": {
+            "title": "Warmup Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n_assets",
+          "n_steps",
+          "dtype",
+          "seed",
+          "initial_value",
+          "warmup_runs",
+          "measured_runs",
+          "slow_cpu_single_run",
+          "skip_slow"
+        ],
+        "title": "BenchmarkSettings",
+        "type": "object"
+      },
+      "ComponentCVaRResponse": {
+        "additionalProperties": false,
+        "description": "Component CVaR entry in simulate response.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ComponentCVaRResponse",
+        "type": "object"
+      },
+      "CorrOverride": {
+        "description": "Pairwise correlation override.",
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "string"
+          },
+          "b": {
+            "title": "B",
+            "type": "string"
+          },
+          "rho": {
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Rho",
+            "type": "number"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "rho"
+        ],
+        "title": "CorrOverride",
+        "type": "object"
+      },
+      "DeltasResponse": {
+        "additionalProperties": false,
+        "description": "Delta metrics between stressed and baseline runs per Section 9.5.",
+        "properties": {
+          "cvar_95": {
+            "title": "Cvar 95",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "prob_loss": {
+            "title": "Prob Loss",
+            "type": "number"
+          },
+          "var_95": {
+            "title": "Var 95",
+            "type": "number"
+          }
+        },
+        "required": [
+          "var_95",
+          "cvar_95",
+          "prob_loss",
+          "p50"
+        ],
+        "title": "DeltasResponse",
+        "type": "object"
+      },
+      "Distribution": {
+        "description": "Return distribution selection and its parameters.",
+        "properties": {
+          "df": {
+            "default": 5,
+            "exclusiveMinimum": 2.0,
+            "maximum": 100.0,
+            "title": "Df",
+            "type": "number"
+          },
+          "jump": {
+            "$ref": "#/components/schemas/JumpParams"
+          },
+          "kind": {
+            "default": "gaussian",
+            "enum": [
+              "gaussian",
+              "student_t",
+              "jump"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "tail_mixing": {
+            "default": "path",
+            "enum": [
+              "path",
+              "daily"
+            ],
+            "title": "Tail Mixing",
+            "type": "string"
+          }
+        },
+        "title": "Distribution",
+        "type": "object"
+      },
+      "FanResponse": {
+        "additionalProperties": false,
+        "description": "Fan chart response per Section 9.4.",
+        "properties": {
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "p10": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P10",
+            "type": "array"
+          },
+          "p25": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P25",
+            "type": "array"
+          },
+          "p5": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P5",
+            "type": "array"
+          },
+          "p50": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P50",
+            "type": "array"
+          },
+          "p75": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P75",
+            "type": "array"
+          },
+          "p90": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P90",
+            "type": "array"
+          },
+          "p95": {
+            "items": {
+              "type": "number"
+            },
+            "title": "P95",
+            "type": "array"
+          },
+          "paths_used": {
+            "title": "Paths Used",
+            "type": "integer"
+          },
+          "sample_paths": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Sample Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "p5",
+          "p10",
+          "p25",
+          "p50",
+          "p75",
+          "p90",
+          "p95",
+          "sample_paths",
+          "paths_used"
+        ],
+        "title": "FanResponse",
+        "type": "object"
+      },
+      "FetchDataRequest": {
+        "additionalProperties": false,
+        "description": "POST /portfolio/fetch-data request per Section 9.3.",
+        "properties": {
+          "drift_mode": {
+            "default": "shrunk",
+            "enum": [
+              "shrunk",
+              "historical",
+              "risk_free"
+            ],
+            "title": "Drift Mode",
+            "type": "string"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Tickers",
+            "type": "array"
+          },
+          "years": {
+            "default": 3,
+            "minimum": 1.0,
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tickers"
+        ],
+        "title": "FetchDataRequest",
+        "type": "object"
+      },
+      "FetchDataResponse": {
+        "additionalProperties": false,
+        "description": "POST /portfolio/fetch-data response per Section 9.3.",
+        "properties": {
+          "corr": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Corr",
+            "type": "array"
+          },
+          "cov": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Cov",
+            "type": "array"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "mu": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Mu",
+            "type": "array"
+          },
+          "n_obs": {
+            "title": "N Obs",
+            "type": "integer"
+          },
+          "sectors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sectors",
+            "type": "array"
+          },
+          "sigma": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Sigma",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "live",
+              "cache",
+              "stale_cache",
+              "synthetic"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tickers",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tickers",
+          "source",
+          "start",
+          "end",
+          "n_obs",
+          "mu",
+          "sigma",
+          "corr",
+          "cov",
+          "sectors",
+          "warnings"
+        ],
+        "title": "FetchDataResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "description": "GET /health response per Section 9.2.",
+        "properties": {
+          "cuda_version": {
+            "title": "Cuda Version",
+            "type": "string"
+          },
+          "cupy_version": {
+            "title": "Cupy Version",
+            "type": "string"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "gpu_available": {
+            "title": "Gpu Available",
+            "type": "boolean"
+          },
+          "status": {
+            "const": "ok",
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "vram_free_mb": {
+            "title": "Vram Free Mb",
+            "type": "integer"
+          },
+          "vram_total_mb": {
+            "title": "Vram Total Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gpu_available",
+          "device_name",
+          "cuda_version",
+          "vram_total_mb",
+          "vram_free_mb",
+          "cupy_version"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "HistogramResponse": {
+        "additionalProperties": false,
+        "description": "Histogram response per Section 9.4.",
+        "properties": {
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Edges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edges",
+          "counts"
+        ],
+        "title": "HistogramResponse",
+        "type": "object"
+      },
+      "JumpParams": {
+        "description": "Parameters of the Merton jump-diffusion overlay.",
+        "properties": {
+          "lam": {
+            "default": 0.5,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Lam",
+            "type": "number"
+          },
+          "mu_j": {
+            "default": -0.1,
+            "maximum": 0.5,
+            "minimum": -0.5,
+            "title": "Mu J",
+            "type": "number"
+          },
+          "sigma_j": {
+            "default": 0.08,
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Sigma J",
+            "type": "number"
+          }
+        },
+        "title": "JumpParams",
+        "type": "object"
+      },
+      "MetricsResponse": {
+        "additionalProperties": false,
+        "description": "Risk metrics response per Section 9.4.",
+        "properties": {
+          "component_cvar_95": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentCVaRResponse"
+            },
+            "title": "Component Cvar 95",
+            "type": "array"
+          },
+          "cvar_95": {
+            "title": "Cvar 95",
+            "type": "number"
+          },
+          "cvar_99": {
+            "title": "Cvar 99",
+            "type": "number"
+          },
+          "mdd_p50": {
+            "title": "Mdd P50",
+            "type": "number"
+          },
+          "mdd_p95": {
+            "title": "Mdd P95",
+            "type": "number"
+          },
+          "mdd_p99": {
+            "title": "Mdd P99",
+            "type": "number"
+          },
+          "mean_terminal": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Terminal"
+          },
+          "p10": {
+            "title": "P10",
+            "type": "number"
+          },
+          "p50": {
+            "title": "P50",
+            "type": "number"
+          },
+          "p90": {
+            "title": "P90",
+            "type": "number"
+          },
+          "prob_loss": {
+            "title": "Prob Loss",
+            "type": "number"
+          },
+          "prob_ruin": {
+            "title": "Prob Ruin",
+            "type": "number"
+          },
+          "var_95": {
+            "title": "Var 95",
+            "type": "number"
+          },
+          "var_99": {
+            "title": "Var 99",
+            "type": "number"
+          }
+        },
+        "required": [
+          "p10",
+          "p50",
+          "p90",
+          "mean_terminal",
+          "var_95",
+          "var_99",
+          "cvar_95",
+          "cvar_99",
+          "prob_loss",
+          "prob_ruin",
+          "mdd_p50",
+          "mdd_p95",
+          "mdd_p99",
+          "component_cvar_95"
+        ],
+        "title": "MetricsResponse",
+        "type": "object"
+      },
+      "ShockSpec": {
+        "additionalProperties": false,
+        "description": "Validated stress scenario specification.",
+        "properties": {
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "corr_blend": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Corr Blend",
+            "type": "number"
+          },
+          "corr_overrides": {
+            "items": {
+              "$ref": "#/components/schemas/CorrOverride"
+            },
+            "maxItems": 20,
+            "title": "Corr Overrides",
+            "type": "array"
+          },
+          "distribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Distribution"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "maximum": 2520.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "shock_path": {
+            "default": "gradual",
+            "enum": [
+              "instant",
+              "gradual"
+            ],
+            "title": "Shock Path",
+            "type": "string"
+          },
+          "shocks": {
+            "items": {
+              "$ref": "#/components/schemas/AssetShock"
+            },
+            "maxItems": 20,
+            "title": "Shocks",
+            "type": "array"
+          },
+          "unsupported": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unsupported",
+            "type": "array"
+          }
+        },
+        "title": "ShockSpec",
+        "type": "object"
+      },
+      "SimulateRequest": {
+        "additionalProperties": false,
+        "description": "POST /simulate request per Section 9.4.\n\nCombines the shared SimulationRequest with an optional ShockSpec.",
+        "properties": {
+          "device": {
+            "default": "auto",
+            "enum": [
+              "auto",
+              "gpu",
+              "cpu"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "distribution": {
+            "$ref": "#/components/schemas/Distribution"
+          },
+          "drift_mode": {
+            "default": "shrunk",
+            "enum": [
+              "shrunk",
+              "historical",
+              "risk_free"
+            ],
+            "title": "Drift Mode",
+            "type": "string"
+          },
+          "horizon_days": {
+            "default": 252,
+            "maximum": 2520.0,
+            "minimum": 1.0,
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "initial_value": {
+            "default": 100000,
+            "exclusiveMinimum": 0.0,
+            "title": "Initial Value",
+            "type": "number"
+          },
+          "n_paths": {
+            "default": 1000000,
+            "maximum": 10000000.0,
+            "minimum": 1000.0,
+            "title": "N Paths",
+            "type": "integer"
+          },
+          "precision": {
+            "default": "float32",
+            "enum": [
+              "float32",
+              "float64"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "put_strike_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.2,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Put Strike Pct"
+          },
+          "rebalance_every": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rebalance Every"
+          },
+          "ruin_threshold": {
+            "default": 0.5,
+            "exclusiveMaximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Ruin Threshold",
+            "type": "number"
+          },
+          "seed": {
+            "default": 42,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "shock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ShockSpec"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Tickers",
+            "type": "array"
+          },
+          "weights": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Weights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tickers",
+          "weights"
+        ],
+        "title": "SimulateRequest",
+        "type": "object"
+      },
+      "SimulateResponse": {
+        "additionalProperties": false,
+        "description": "POST /simulate response per Section 9.4.",
+        "properties": {
+          "data_source": {
+            "enum": [
+              "live",
+              "cache",
+              "stale_cache",
+              "synthetic"
+            ],
+            "title": "Data Source",
+            "type": "string"
+          },
+          "drawdown_histogram": {
+            "$ref": "#/components/schemas/HistogramResponse"
+          },
+          "fan": {
+            "$ref": "#/components/schemas/FanResponse"
+          },
+          "histogram": {
+            "$ref": "#/components/schemas/HistogramResponse"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/MetricsResponse"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/TelemetryResponse"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "data_source",
+          "metrics",
+          "fan",
+          "histogram",
+          "drawdown_histogram",
+          "telemetry",
+          "warnings"
+        ],
+        "title": "SimulateResponse",
+        "type": "object"
+      },
+      "StressTestRequest": {
+        "additionalProperties": false,
+        "description": "POST /stress-test request per Section 9.5.",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/SimulateRequest"
+          },
+          "shock": {
+            "$ref": "#/components/schemas/ShockSpec"
+          }
+        },
+        "required": [
+          "base",
+          "shock"
+        ],
+        "title": "StressTestRequest",
+        "type": "object"
+      },
+      "StressTestResponse": {
+        "additionalProperties": false,
+        "description": "POST /stress-test response per Section 9.5.",
+        "properties": {
+          "applied": {
+            "$ref": "#/components/schemas/AppliedShockResponse"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/SimulateResponse"
+          },
+          "deltas": {
+            "$ref": "#/components/schemas/DeltasResponse"
+          },
+          "stressed": {
+            "$ref": "#/components/schemas/SimulateResponse"
+          }
+        },
+        "required": [
+          "baseline",
+          "stressed",
+          "deltas",
+          "applied"
+        ],
+        "title": "StressTestResponse",
+        "type": "object"
+      },
+      "Target": {
+        "description": "Target selector for a stress shock.",
+        "properties": {
+          "scope": {
+            "default": "all",
+            "enum": [
+              "all",
+              "ticker",
+              "sector"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "Target",
+        "type": "object"
+      },
+      "TelemetryResponse": {
+        "additionalProperties": false,
+        "description": "Telemetry response per Section 9.4.",
+        "properties": {
+          "chunk_size": {
+            "title": "Chunk Size",
+            "type": "integer"
+          },
+          "clipped_returns": {
+            "title": "Clipped Returns",
+            "type": "integer"
+          },
+          "device": {
+            "enum": [
+              "gpu",
+              "cpu"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "title": "Elapsed Ms",
+            "type": "number"
+          },
+          "n_chunks": {
+            "title": "N Chunks",
+            "type": "integer"
+          },
+          "paths_per_sec": {
+            "title": "Paths Per Sec",
+            "type": "number"
+          },
+          "peak_vram_mb": {
+            "title": "Peak Vram Mb",
+            "type": "number"
+          },
+          "precision": {
+            "enum": [
+              "float32",
+              "float64"
+            ],
+            "title": "Precision",
+            "type": "string"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "device",
+          "device_name",
+          "elapsed_ms",
+          "paths_per_sec",
+          "peak_vram_mb",
+          "chunk_size",
+          "n_chunks",
+          "precision",
+          "seed",
+          "clipped_returns"
+        ],
+        "title": "TelemetryResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Tyche Risk Engine API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/benchmark": {
+      "get": {
+        "description": "Return the newest benchmark result file.\n\nReturns the most recent JSON file from benchmarks/results/,\nor 404 with \"Run make bench first\" if no results exist.",
+        "operationId": "get_benchmark_benchmark_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Benchmark",
+        "tags": [
+          "benchmark"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Return GPU availability, device name, CUDA/CuPy versions and VRAM in MiB.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/portfolio/fetch-data": {
+      "post": {
+        "description": "Fetch and calibrate market data for a list of tickers.\n\nDelegates all downloading, caching, alignment and calibration to\nengine.market_data.fetch_market_data. Runs off the event loop to avoid\nblocking /health and other requests.\n\nError mapping (Section 9.3, 9.8):\n- TickerDataError / unknown ticker -> DATA_UNAVAILABLE (502)\n- InsufficientHistoryError -> VALIDATION (422) per Section 9.3\n- LiveFetchError -> DATA_UNAVAILABLE (502)\n- ValueError (validation) -> VALIDATION (422)",
+        "operationId": "fetch_portfolio_data_portfolio_fetch_data_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchDataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchDataResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch Portfolio Data",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
+    "/simulate": {
+      "post": {
+        "description": "Run a portfolio Monte Carlo simulation.\n\n- Enforces work limits (Section 9.1)\n- Guards GPU with a single-slot semaphore (GPU_BUSY if contested)\n- Runs synchronous engine off the event loop\n- Maps OOM to OUT_OF_MEMORY (503)\n- Always releases GPU lock in finally block",
+        "operationId": "simulate_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate",
+        "tags": [
+          "simulate"
+        ]
+      }
+    },
+    "/stress-test": {
+      "post": {
+        "description": "Run a portfolio stress test: baseline and stressed simulations.\n\n- Enforces work limits (Section 9.1)\n- Guards GPU with a single-slot semaphore (GPU_BUSY if contested)\n- Runs synchronous engine off the event loop\n- Maps OOM to OUT_OF_MEMORY (503)\n- Always releases GPU lock in finally block\n- Both runs share seed, N, horizon and device\n- Returns deltas = stressed - baseline\n- Returns applied shock correlation metadata",
+        "operationId": "stress_test_stress_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StressTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressTestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stress Test",
+        "tags": [
+          "stress-test"
+        ]
+      }
+    }
+  }
+}
