@@ -1913,3 +1913,129 @@ TOTAL                     0      0   100%
 ```
 
 Exit code: 0. Coverage gates pass (engine 96%, api 95%, copilot 100%). All integration tests pass with `device=cpu` and fixture data.
+
+### Task 5.2: `/portfolio/fetch-data` — DONE (pending human commit)
+
+Files created:
+- `api/exceptions.py`: Typed exception hierarchy (`TycheException` subclasses) extracted from `main.py` to break circular imports.
+- `api/routes/portfolio.py`: `POST /portfolio/fetch-data` route implementing Section 9.3.
+  - Delegates all downloading, caching, alignment and calibration to `engine.market_data.fetch_market_data` (no duplicate yfinance or calibration code).
+  - Runs the synchronous `fetch_market_data` call off the event loop via a single-thread `ThreadPoolExecutor` (one worker), so it does not block `/health` or other requests.
+  - Maps domain failures cleanly to the Section 9.8 error envelope:
+    - `TickerDataError` / unknown ticker → `DATA_UNAVAILABLE` (502)
+    - `InsufficientHistoryError` → `VALIDATION` (422) per Section 9.3
+    - `LiveFetchError` → `DATA_UNAVAILABLE` (502)
+    - `ValueError` (validation) → `VALIDATION` (422)
+  - Returns exact response shape per Section 9.3: `tickers`, `source`, `start`, `end`, `n_obs`, `mu`, `sigma`, `corr`, `cov`, `sectors`, `warnings`.
+- `tests/integration/test_api_portfolio.py`: Offline integration tests covering:
+  - Happy path returning calibrated parameters, sectors, `source`, and `warnings` (using mocked/fixture data — zero live network calls in CI).
+  - Invalid ticker count (empty list or >20 tickers) returning 422 with `code: "VALIDATION"`.
+  - Unknown/unavailable ticker or `TickerDataError` returning the typed error envelope.
+  - Stale-cache / synthetic fallback provenance and warnings passed through verbatim to the JSON response.
+  - Concurrent fetch + health requests to verify the endpoint runs off the event loop and does not block `/health`.
+
+Files modified:
+- `api/schemas.py`: Added `FetchDataRequest` and `FetchDataResponse` Pydantic v2 models matching Section 9.3.
+- `api/main.py`: Registered `portfolio.router`; imports exceptions from `api.exceptions`.
+- `api/routes/test_coverage.py`: Updated to import exceptions from `api.exceptions`.
+
+Implementation notes:
+- Reuses `engine.market_data` types (`DataSource`, `DriftMode`, `Calibration`, `MarketDataResult`) directly — no duplication.
+- The route is a plain `def` (synchronous) function; FastAPI runs it in the default thread pool, but we explicitly use a dedicated single-thread executor to avoid contention with other sync routes.
+- No bare `except` clauses; all exceptions are typed and mapped.
+- Structured logging with `run_id` is inherited from the middleware in `main.py`.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+53 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 25 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 32%]
+........................................................................ [ 65%]
+........................................................................ [ 98%]
+...                                                                      [100%]
+=============================== tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+api/__init__.py                   0      0   100%
+api/exceptions.py                29      0   100%
+api/main.py                      61      7    89%   37-40, 131-144
+api/routes/__init__.py            0      0   100%
+api/routes/health.py             10      0   100%
+api/routes/portfolio.py          26      0   100%
+api/routes/test_coverage.py      17      0   100%
+api/schemas.py                   36      0   100%
+api/settings.py                   7      0   100%
+copilot/__init__.py               0      0   100%
+engine/__init__.py                0      0   100%
+engine/__main__.py               24      1    96%   96
+engine/analytic.py               53      2    96%   80, 84
+engine/backend.py                78      0   100%
+engine/correlation.py           102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py                40      0   100%
+engine/kernel.py                249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py           270      2    99%   173, 184
+engine/memory.py                 52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py               195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py                 60      0   100%
+engine/noise.py                  64      1    98%   41
+engine/run.py                   194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py                113      2    98%   141, 178
+engine/types.py                 118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------------
+TOTAL                          1798     72    96%
+Coverage XML written to file coverage.xml
+219 passed, 6 skipped, 1 deselected, 11 warnings in 33.44s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/hedging.py          40      0   100%
+engine/kernel.py          249     10    96%   72, 74, 113, 118, 212, 265, 305, 310, 422, 427
+engine/market_data.py     270      2    99%   173, 184
+engine/memory.py           52      5    90%   29, 31, 33, 50, 52
+engine/metrics.py         195     18    91%   34-37, 44-46, 121, 136, 196, 252, 262, 315, 384, 386, 388, 391, 397
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   41
+engine/run.py             194     13    93%   146, 203-208, 238, 429-437
+engine/shocks.py          113      2    98%   141, 178
+engine/types.py           118      5    96%   39, 58, 65, 67, 73
+-----------------------------------------------------
+TOTAL                    1612     65    96%
+uv run coverage report --include="api/*" --fail-under=80
+Name                          Stmts   Miss  Cover   Missing
+-----------------------------------------------------------
+api/__init__.py                   0      0   100%
+api/exceptions.py                29      0   100%
+api/main.py                      61      7    89%   37-40, 131-144
+api/routes/__init__.py            0      0   100%
+api/routes/health.py             10      0   100%
+api/routes/portfolio.py          26      0   100%
+api/routes/test_coverage.py      17      0   100%
+api/schemas.py                   36      0   100%
+api/settings.py                   7      0   100%
+-----------------------------------------------------------
+TOTAL                           186      7    96%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name                  Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                     0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 96%, api 96%, copilot 100%). All integration tests pass with `device=cpu` and fixture data.

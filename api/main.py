@@ -7,7 +7,6 @@ import os
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any, Literal
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -16,77 +15,10 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.middleware.base import RequestResponseEndpoint
 
-from api.routes import health
+from api.exceptions import TycheException
+from api.routes import health, portfolio
 from api.schemas import ErrorBody, ErrorResponse
 from api.settings import settings
-
-ErrorCode = Literal[
-    "VALIDATION",
-    "DATA_UNAVAILABLE",
-    "WORK_LIMIT",
-    "GPU_BUSY",
-    "OUT_OF_MEMORY",
-    "LLM_UNAVAILABLE",
-]
-
-
-class TycheException(Exception):
-    """Base exception for Tyche API errors."""
-
-    def __init__(
-        self,
-        code: ErrorCode,
-        message: str,
-        details: dict[str, Any] | None = None,
-        status_code: int = 500,
-    ) -> None:
-        self.code = code
-        self.message = message
-        self.details = details or {}
-        self.status_code = status_code
-        super().__init__(message)
-
-
-class ValidationException(TycheException):
-    """Validation error (422)."""
-
-    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__("VALIDATION", message, details, status.HTTP_422_UNPROCESSABLE_ENTITY)
-
-
-class DataUnavailableError(TycheException):
-    """Data unavailable error (502)."""
-
-    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__("DATA_UNAVAILABLE", message, details, status.HTTP_502_BAD_GATEWAY)
-
-
-class WorkLimitError(TycheException):
-    """Work limit exceeded error (422)."""
-
-    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__("WORK_LIMIT", message, details, status.HTTP_422_UNPROCESSABLE_ENTITY)
-
-
-class GPUBusyError(TycheException):
-    """GPU busy error (429)."""
-
-    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__("GPU_BUSY", message, details, status.HTTP_429_TOO_MANY_REQUESTS)
-
-
-class OutOfMemoryError(TycheException):
-    """Out of memory error (503)."""
-
-    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__("OUT_OF_MEMORY", message, details, status.HTTP_503_SERVICE_UNAVAILABLE)
-
-
-class LLMUnavailableError(TycheException):
-    """LLM unavailable error (503)."""
-
-    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__("LLM_UNAVAILABLE", message, details, status.HTTP_503_SERVICE_UNAVAILABLE)
 
 
 def _create_error_response(exc: TycheException) -> JSONResponse:
@@ -216,6 +148,7 @@ def create_app() -> FastAPI:
 
     # Include routers
     app.include_router(health.router, tags=["health"])
+    app.include_router(portfolio.router, tags=["portfolio"])
 
     # Test routes for coverage - only included when TESTING=1
     if os.getenv("TESTING") == "1":

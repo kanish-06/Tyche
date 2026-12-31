@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+
+from api.exceptions import (
+    DataUnavailableError,
+    GPUBusyError,
+    LLMUnavailableError,
+    OutOfMemoryError,
+    ValidationException,
+    WorkLimitError,
+)
 
 router = APIRouter()
 
@@ -24,15 +33,6 @@ async def test_validation(input_data: TestInput) -> dict[str, str]:
 @router.get("/test/error/{error_type}", tags=["test"])
 async def test_error(error_type: str) -> None:
     """Test endpoint that raises various TycheException types."""
-    from api.main import (
-        DataUnavailableError,
-        GPUBusyError,
-        LLMUnavailableError,
-        OutOfMemoryError,
-        ValidationException,
-        WorkLimitError,
-    )
-
     error_map = {
         "validation": ValidationException("Test validation error"),
         "data_unavailable": DataUnavailableError("Test data unavailable"),
@@ -43,8 +43,6 @@ async def test_error(error_type: str) -> None:
     }
 
     if error_type not in error_map:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=404, detail="Unknown error type")
 
     raise error_map[error_type]
