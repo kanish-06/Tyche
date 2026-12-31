@@ -425,4 +425,117 @@ $ uv run pytest -m gpu tests/gpu/test_noise_gpu.py
 6 passed in 11.50s
 ```
 
-Exit code: 0. Task 2.3 not started.
+Exit code: 0.
+
+### Task 2.3: `engine/kernel.py` and `engine/run.py` — DONE (pending human commit)
+
+Files created: `engine/kernel.py`, `engine/run.py`, `tests/unit/test_kernel.py`,
+`tests/gpu/test_kernel_gpu.py`; modified `STATUS.md`.
+
+Implemented:
+- `engine/kernel.py`:
+  - `ReturnSampler` protocol with `log_returns(step)`.
+  - `ChunkResult` (`terminal_value`, `max_drawdown`, `min_value_ratio`, `pnl`).
+  - `GaussianReturnSampler` using host `float64` Cholesky from
+    `engine.correlation`, `dt = 1/252`, drift `(mu - 0.5*sigma^2)*dt`, vol
+    `sigma*sqrt(dt)`, and per-path-block `STREAM_NORMALS` generators from
+    `engine.noise.make_generator`; draws a full `BLOCK_SIZE` normal block each
+    step via `standard_normal(..., out=...)` and slices to `batch_size`.
+  - `FanRecorder` retaining up to `min(n_paths, 100_000)` paths and at most 253
+    time points, with chunk offsets for multi-block runs.
+  - Streaming `run_chunk()` following Section 7.2, including instant price-gap
+    handling, drawdown/lowest tracking, rebalancing, and `PnL`/holdings
+    accounting; no `.get()`, `float()`, or array truth checks in the step loop.
+- `engine/run.py`:
+  - `SimulationOutput` raw result dataclass (metrics aggregation is Task 2.4).
+  - `simulate(config, market, shock=None)` using one-block chunks
+    (`BLOCK_SIZE = 65_536`), assigning each chunk to its global path slice,
+    copying per-asset PnL to host once per chunk, and raising clearly for
+    unsupported shocks (Stage 3).
+- CPU tests cover zero-volatility closed-form terminal values in float32/float64,
+  `run_chunk` shape/result behavior, accounting invariant with and without
+  rebalancing, 100k fan cap and chunk offsets, long-horizon fan time cap,
+  single/multi-step finite shapes, deterministic same-seed repeats, and invalid
+  arguments.
+- GPU marker tests cover zero-volatility closed form, accounting invariant and
+  finiteness/shapes, and deterministic same-seed repeats.
+
+Tolerance note (R2): the float32 accounting-invariant assertion uses
+`atol = 8 * float32_eps * V0` (about 0.095 at V0=100,000) instead of a tight
+relative tolerance. At that magnitude float32 has an ULP of about 0.0078, and
+the observed maximum error was 0.025 CPU / 0.014 GPU (~3 ULPs), caused by
+rounding the terminal value at V0 scale rather than an accounting discrepancy.
+The float64 test remains at `rtol=1e-10, atol=1e-8`.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+22 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 10 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+...................................................................      [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          113      4    96%   50, 52, 91, 96
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              50      0   100%
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     582     16    97%
+Coverage XML written to file coverage.xml
+67 passed, 9 deselected in 2.27s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          113      4    96%   50, 52, 91, 96
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              50      0   100%
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     582     16    97%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                     0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 97% total, `kernel.py` 96%,
+`run.py` 100%).
+
+#### Real output of GPU kernel test
+
+```text
+$ uv run pytest -m gpu tests/gpu/test_kernel_gpu.py
+...                                                                      [100%]
+3 passed in 4.32s
+```
+
+Exit code: 0. Task 2.4 not started.
