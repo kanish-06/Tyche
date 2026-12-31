@@ -538,4 +538,138 @@ $ uv run pytest -m gpu tests/gpu/test_kernel_gpu.py
 3 passed in 4.32s
 ```
 
-Exit code: 0. Task 2.4 not started.
+Exit code: 0.
+
+---
+
+### Task 2.4: `engine/metrics.py` and `engine/analytic.py` — DONE (pending human commit)
+
+Files created: `engine/metrics.py`, `engine/analytic.py`,
+`tests/unit/test_metrics.py`, `tests/unit/test_analytic.py`,
+`tests/gpu/test_metrics_gpu.py`.
+
+Files modified: `engine/run.py`, `tests/unit/test_kernel.py`,
+`tests/gpu/test_kernel_gpu.py`, `pyproject.toml` (registered `slow` marker),
+`STATUS.md`.
+
+Implemented:
+- `engine/metrics.py`:
+  - 1-based order-statistic VaR/CVaR: `k = max(1, ceil((1-alpha)N - 1e-9))`,
+    `VaR = losses_(N-k+1)`, `CVaR = mean` of the `k` largest losses, using
+    partition for both CPU NumPy and GPU CuPy; guarantees `CVaR >= VaR`.
+  - `prob_loss`, `prob_ruin`, terminal `P10/P50/P90`, max-drawdown
+    `P50/P95/P99`, 100-bin loss and drawdown histograms (counts sum to `N`),
+    and `compute_risk_metrics` aggregation.
+  - All reductions cast inputs to `float64` even when source arrays are
+    `float32`; scalar metrics and histogram arrays are returned on host.
+  - `summarize_fan` builds day-0-anchored fan percentiles (`p5` through `p95`)
+    and up to 50 sample paths from the first 100k fan buffer, capped at 253
+    time points.
+- `engine/analytic.py`:
+  - `gaussian_single_asset_var_cvar` closed-form Gaussian VaR/CVaR using
+    `statistics.NormalDist` (no SciPy dependency).
+  - `gaussian_multi_asset_moments` exact buy-and-hold Gaussian terminal mean
+    and variance.
+- `engine/run.py`:
+  - Added `run_simulation()` returning raw `SimulationOutput` (used by kernel
+    and statistical tests) and made public `simulate()` return a full
+    `SimResult` with metrics, fan data, histograms, telemetry, synthetic data
+    source tag and empty warnings.
+  - Existing kernel tests were updated to call `run_simulation()` for their
+    raw-path assertions; no assertions were weakened.
+
+Tests cover:
+- Single-asset closed-form VaR/CVaR vs 2M-path Monte Carlo in float64 for
+  95% and 99% (`abs error < 0.0015 * V0`).
+- Multi-asset exact moments (`d=4`, 2M paths) within 4 standard errors.
+- Step invariance: 1-step exact GBM sample vs 252-step engine sample,
+  quantiles within 5 standard errors (the engine fixes `dt = 1/252`, so one
+  annual step is compared against 252 daily steps over the same `tau=1`).
+- Convergence RMSE of `mean_terminal` over 30 seeds at
+  `1k, 10k, 100k, 1M`: log-log slope in `[-0.65, -0.35]`.
+- Order-statistic edge cases, `CVaR >= VaR` for 95% and 99%, `prob_loss`,
+  `prob_ruin`, MDD percentiles, histogram count sums, fan summary, and
+  float32-input/float64-accumulation checks.
+- GPU parity tests on identical float64/float32 arrays for metrics,
+  histograms, fan summaries, and full `simulate()` result aggregation.
+
+No tolerances were loosened. The heavy statistical tests are marked `slow`
+but remain included in `make test-ci`.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+27 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 12 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 66%]
+....................................                                     [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          113      4    96%   50, 52, 91, 96
+engine/metrics.py         154     16    90%   33-36, 43-45, 120, 135, 195, 243, 296, 298, 300, 303, 309
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              78      4    95%   142-145
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     817     38    95%
+Coverage XML written to file coverage.xml
+108 passed, 14 deselected in 21.14s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          113      4    96%   50, 52, 91, 96
+engine/metrics.py         154     16    90%   33-36, 43-45, 120, 135, 195, 243, 296, 298, 300, 303, 309
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              78      4    95%   142-145
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     817     38    95%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 95% total, `metrics.py` 90%,
+`analytic.py` 96%, `run.py` 95%).
+
+#### Real output of GPU metrics test
+
+```text
+$ uv run pytest -m gpu tests/gpu/test_metrics_gpu.py
+.....                                                                    [100%]
+5 passed in 5.49s
+```
+
+Exit code: 0. Task 2.5 not started.

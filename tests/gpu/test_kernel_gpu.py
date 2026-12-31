@@ -7,7 +7,7 @@ import pytest
 
 cp = pytest.importorskip("cupy")
 
-from engine.run import simulate  # noqa: E402
+from engine.run import run_simulation  # noqa: E402
 from engine.types import MarketModel, SimConfig  # noqa: E402
 
 pytestmark = pytest.mark.gpu
@@ -42,7 +42,7 @@ def test_gpu_zero_volatility_terminal_matches_closed_form() -> None:
         corr=np.eye(2, dtype=np.float64),
     )
 
-    output = simulate(config, market)
+    output = run_simulation(config, market)
 
     assert isinstance(output.terminal_value, cp.ndarray)
     tau = config.n_steps / TRADING_DAYS
@@ -62,7 +62,7 @@ def test_gpu_accounting_invariant_and_shapes_are_finite() -> None:
     )
     market = _market()
 
-    output = simulate(config, market)
+    output = run_simulation(config, market)
 
     terminal = cp.asnumpy(output.terminal_value)
     max_dd = cp.asnumpy(output.max_drawdown)
@@ -103,9 +103,9 @@ def test_gpu_simulate_is_deterministic_for_same_seed() -> None:
     )
     market = _market()
 
-    first = simulate(config, market)
-    second = simulate(config, market)
-    other_seed = simulate(
+    first = run_simulation(config, market)
+    second = run_simulation(config, market)
+    other_seed = run_simulation(
         SimConfig(
             n_paths=256,
             n_steps=4,

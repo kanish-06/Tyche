@@ -14,7 +14,7 @@ from engine.kernel import (
 )
 from engine.models import ShockSpec
 from engine.noise import BLOCK_SIZE
-from engine.run import simulate
+from engine.run import run_simulation, simulate
 from engine.types import MarketModel, SimConfig
 
 TRADING_DAYS = 252.0
@@ -67,7 +67,7 @@ def test_zero_volatility_terminal_matches_closed_form(dtype: str, rtol: float) -
     )
     market = _market(mu=(0.07, 0.04), sigma=(0.0, 0.0), weights=(0.6, 0.4))
 
-    output = simulate(config, market)
+    output = run_simulation(config, market)
 
     expected = _zero_vol_expected(config, market)
     assert output.terminal_value.shape == (config.n_paths,)
@@ -128,7 +128,7 @@ def test_accounting_invariant_pnl_sums_to_terminal_minus_initial(
         corr=[[1.0, 0.3, 0.1], [0.3, 1.0, 0.2], [0.1, 0.2, 1.0]],
     )
 
-    output = simulate(config, market)
+    output = run_simulation(config, market)
 
     total_pnl = output.pnl.sum(axis=1)
     terminal_gain = np.asarray(output.terminal_value, dtype=np.float64) - config.initial_value
@@ -150,7 +150,7 @@ def test_fan_buffer_records_up_to_100k_paths_across_chunks_and_steps() -> None:
     )
     market = _market()
 
-    output = simulate(config, market)
+    output = run_simulation(config, market)
 
     assert output.fan.paths_used == 70_000
     assert output.fan.buffer.shape == (3, 70_000)
@@ -202,7 +202,7 @@ def test_single_step_and_multi_step_shapes_are_finite(n_steps: int) -> None:
         corr=[[1.0, 0.3], [0.3, 1.0]],
     )
 
-    output = simulate(config, market)
+    output = run_simulation(config, market)
 
     assert output.terminal_value.shape == (300,)
     assert output.max_drawdown.shape == (300,)
@@ -237,9 +237,9 @@ def test_simulate_is_deterministic_for_same_seed() -> None:
         corr=[[1.0, 0.35], [0.35, 1.0]],
     )
 
-    first = simulate(config, market)
-    second = simulate(config, market)
-    other_seed = simulate(
+    first = run_simulation(config, market)
+    second = run_simulation(config, market)
+    other_seed = run_simulation(
         SimConfig(
             n_paths=256,
             n_steps=4,
@@ -277,8 +277,8 @@ def test_invalid_kernel_and_run_arguments_raise() -> None:
     with pytest.raises(ValueError, match="batch_size"):
         run_chunk(np, config, market, sampler, fan, BLOCK_SIZE + 1)
     with pytest.raises(ValueError, match="n_paths"):
-        simulate(SimConfig(n_paths=0, n_steps=1, device="cpu"), market)
+        run_simulation(SimConfig(n_paths=0, n_steps=1, device="cpu"), market)
     with pytest.raises(ValueError, match="n_steps"):
-        simulate(SimConfig(n_paths=1, n_steps=0, device="cpu"), market)
+        run_simulation(SimConfig(n_paths=1, n_steps=0, device="cpu"), market)
     with pytest.raises(NotImplementedError, match="Shock"):
         simulate(config, market, ShockSpec.model_validate({}))

@@ -52,6 +52,7 @@ markers = [
     "gpu: tests that require a CUDA GPU",
     "network: tests that require network access",
     "llm: tests that require an LLM provider",
+    "slow: heavy statistical tests that take more CI time",
 ]
 
 [tool.coverage.run]

@@ -1,19 +1,30 @@
-"""Minimal public simulation runner using one-block chunks."""
+"""Public simulation runner with one-block chunks and metric aggregation."""
 
 from __future__ import annotations
 
+import time
+import uuid
 from dataclasses import dataclass
 from types import ModuleType
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
-from engine.backend import get_xp
+from engine.backend import get_device_info, get_xp
 from engine.kernel import ChunkResult, FanRecorder, GaussianReturnSampler, run_chunk
+from engine.metrics import (
+    compute_risk_metrics,
+    drawdown_histogram,
+    loss_histogram,
+    summarize_fan,
+)
 from engine.models import ShockSpec
 from engine.noise import BLOCK_SIZE
-from engine.types import MarketModel, SimConfig
+from engine.types import MarketModel, Precision, SimConfig, SimResult, Telemetry
+
+_BYTES_PER_MIB = 1024.0 * 1024.0
+_MILLISECONDS_PER_SECOND = 1000.0
 
 
 @dataclass(slots=True)
@@ -35,12 +46,12 @@ def _pnl_to_host(xp: ModuleType, pnl: Any) -> NDArray[np.float64]:
     return cast(NDArray[np.float64], np.asarray(values, dtype=np.float64))
 
 
-def simulate(
+def run_simulation(
     config: SimConfig,
     market: MarketModel,
     shock: ShockSpec | None = None,
 ) -> SimulationOutput:
-    """Run a full Gaussian simulation using one-block chunks."""
+    """Run a full Gaussian simulation using one-block chunks and return raw paths."""
     if shock is not None:
         raise NotImplementedError("Shock specifications are not implemented until Stage 3.")
     if config.n_paths < 1:
@@ -88,4 +99,69 @@ def simulate(
         fan=fan,
         n_chunks=n_chunks,
         chunk_size=BLOCK_SIZE,
+    )
+
+
+def simulate(
+    config: SimConfig,
+    market: MarketModel,
+    shock: ShockSpec | None = None,
+) -> SimResult:
+    """Run a full simulation and return aggregated metrics and telemetry."""
+    started = time.perf_counter()
+    output = run_simulation(config, market, shock)
+    xp = get_xp(config.device)
+
+    metrics = compute_risk_metrics(
+        output.terminal_value,
+        output.max_drawdown,
+        output.min_value_ratio,
+        initial_value=config.initial_value,
+        ruin_threshold=config.ruin_threshold,
+        xp=xp,
+    )
+    terminal64 = xp.asarray(output.terminal_value, dtype=xp.float64)
+    losses = xp.asarray(config.initial_value, dtype=xp.float64) - terminal64
+    histogram = loss_histogram(losses, xp=xp)
+    dd_histogram = drawdown_histogram(output.max_drawdown, xp=xp)
+    fan = summarize_fan(
+        xp,
+        output.fan.buffer,
+        initial_value=config.initial_value,
+        n_steps=config.n_steps,
+        paths_used=output.fan.paths_used,
+    )
+
+    elapsed_s = max(time.perf_counter() - started, 0.0)
+    elapsed_ms = elapsed_s * _MILLISECONDS_PER_SECOND
+    paths_per_sec = float(config.n_paths) / elapsed_s if elapsed_s > 0.0 else 0.0
+    device: Literal["gpu", "cpu"] = "gpu" if xp is not np else "cpu"
+    device_name = "cpu"
+    peak_vram_mb = 0.0
+    if device == "gpu":
+        device_info = get_device_info()
+        device_name = device_info["device_name"]
+        pool = xp.get_default_memory_pool()
+        peak_vram_mb = float(pool.used_bytes()) / _BYTES_PER_MIB
+    precision: Precision = config.dtype
+
+    return SimResult(
+        run_id=str(uuid.uuid4()),
+        data_source="synthetic",
+        metrics=metrics,
+        fan=fan,
+        histogram=histogram,
+        drawdown_histogram=dd_histogram,
+        telemetry=Telemetry(
+            device=device,
+            device_name=device_name,
+            elapsed_ms=elapsed_ms,
+            paths_per_sec=paths_per_sec,
+            peak_vram_mb=peak_vram_mb,
+            chunk_size=output.chunk_size,
+            n_chunks=output.n_chunks,
+            precision=precision,
+            seed=config.seed,
+            clipped_returns=0,
+        ),
     )
