@@ -672,4 +672,152 @@ $ uv run pytest -m gpu tests/gpu/test_metrics_gpu.py
 5 passed in 5.49s
 ```
 
-Exit code: 0. Task 2.5 not started.
+Exit code: 0.
+
+---
+
+### Task 2.5: `engine/__main__.py` demo and Stage 2 exit gate — DONE (pending human commit)
+
+Files created: `engine/__main__.py`, `tests/unit/test_cli.py`.
+Files modified: `STATUS.md`.
+
+Implemented:
+- `engine/__main__.py` runs the thin four-asset demo (AAPL 35%, MSFT 30%,
+  TLT 20%, GLD 15%) through `engine.run.simulate()` with `device="auto"`,
+  fixed seed `42`, 100,000 paths and 252 steps; it calls
+  `engine.backend.get_device_info()` for device reporting.
+- Output includes portfolio configuration, device/device name, elapsed time,
+  terminal P10/P50/P90, VaR/CVaR at 95% and 99%, P(Loss), P(Ruin), and max
+  drawdown P50/P95/P99.
+- No risk math is duplicated in the CLI; it only formats values returned by
+  the engine.
+- `tests/unit/test_cli.py` runs `python -m engine` in a subprocess with CUDA
+  hidden (CPU path) and checks clean exit plus expected metric sections; a
+  second in-process test exercises `main()` on CPU so `__main__.py` coverage
+  is measured (96%).
+
+#### Real output of `uv run python -m engine`
+
+```text
+$ uv run python -m engine
+Tyche demo simulation
+=====================
+Portfolio: AAPL 35%, MSFT 30%, TLT 20%, GLD 15%
+Initial value: $100,000.00
+Horizon: 252 trading days
+Paths: 100,000
+Precision: float32
+Seed: 42
+Device: gpu
+Device name: NVIDIA GeForce RTX 4050 Laptop GPU
+Elapsed: 3,822.75 ms (26,159 paths/s)
+
+Terminal value percentiles
+  P10: $88,169.66
+  P50: $105,631.97
+  P90: $127,967.65
+
+Tail risk (loss = V0 - V_T)
+  VaR 95%:  $16,151.65
+  CVaR 95%: $20,487.75
+  VaR 99%:  $23,321.85
+  CVaR 99%: $26,509.56
+
+Event probabilities
+  P(Loss): 35.26%
+  P(Ruin): 0.00%
+
+Max drawdown percentiles
+  MDD P50: 12.75%
+  MDD P95: 23.48%
+  MDD P99: 28.56%
+```
+
+Exit code: 0.
+
+#### Real output of `make lint typecheck test-ci`
+
+```text
+$ make lint typecheck test-ci
+uv run ruff format --check .
+29 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 13 source files
+uv run pytest -m "not gpu and not network and not llm" \
+	--cov=engine --cov=api --cov=copilot \
+	--cov-report=term-missing --cov-report=xml
+........................................................................ [ 65%]
+......................................                                   [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+api/__init__.py             0      0   100%
+copilot/__init__.py         0      0   100%
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          113      4    96%   50, 52, 91, 96
+engine/metrics.py         154     16    90%   33-36, 43-45, 120, 135, 195, 243, 296, 298, 300, 303, 309
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              78      4    95%   142-145
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     841     39    95%
+Coverage XML written to file coverage.xml
+110 passed, 14 deselected in 29.66s
+uv run coverage report --include="engine/*" --fail-under=90
+Name                    Stmts   Miss  Cover   Missing
+-----------------------------------------------------
+engine/__init__.py          0      0   100%
+engine/__main__.py         24      1    96%   96
+engine/analytic.py         53      2    96%   80, 84
+engine/backend.py          78      0   100%
+engine/correlation.py     102      6    94%   78, 108, 150, 152, 154, 158
+engine/kernel.py          113      4    96%   50, 52, 91, 96
+engine/metrics.py         154     16    90%   33-36, 43-45, 120, 135, 195, 243, 296, 298, 300, 303, 309
+engine/models.py           60      0   100%
+engine/noise.py            64      1    98%   40
+engine/run.py              78      4    95%   142-145
+engine/types.py           115      5    96%   39, 57, 64, 66, 70
+-----------------------------------------------------
+TOTAL                     841     39    95%
+uv run coverage report --include="api/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+-----------------------------------------------
+api/__init__.py       0      0   100%
+-----------------------------------------------
+TOTAL                 0      0   100%
+uv run coverage report --include="copilot/*" --fail-under=80
+Name              Stmts   Miss  Cover   Missing
+---------------------------------------------------
+copilot/__init__.py       0      0   100%
+---------------------------------------------------
+TOTAL                 0      0   100%
+```
+
+Exit code: 0. Coverage gates pass (engine 95% total, `__main__.py` 96%).
+
+#### Real output of `make test-gpu`
+
+```text
+$ make test-gpu
+uv run pytest -m gpu
+..............                                                           [100%]
+14 passed, 110 deselected in 6.97s
+```
+
+Exit code: 0. Includes `tests/gpu/test_kernel_gpu.py`,
+`tests/gpu/test_noise_gpu.py`, and `tests/gpu/test_metrics_gpu.py`
+(CPU/GPU parity tests included and passing).
+
+### Stage 2 exit gate — PASSED
+
+`make test test-gpu` passes, including CPU/GPU parity; the CLI demo prints
+VaR/CVaR and all required Stage 2 metrics. Stage 3 not started.
