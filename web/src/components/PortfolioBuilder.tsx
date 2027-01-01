@@ -15,6 +15,8 @@ import {
   validateForm,
 } from '@/lib/simulation';
 import { apiPost } from '@/lib/api-client';
+import FanChart from './FanChart';
+import LossHistogram from './LossHistogram';
 
 /** Portfolio Builder Component */
 export default function PortfolioBuilder() {
@@ -256,7 +258,7 @@ export default function PortfolioBuilder() {
         {/* Right column: Results / Help */}
         <section className="space-y-4">
           {lastResult ? (
-            <SimulationResults result={lastResult} />
+            <SimulationResults result={lastResult} initialValue={params.initial_value} />
           ) : (
             <div className="bg-surface border border-line rounded-lg p-6">
               <h3 className="font-display text-lg font-normal text-ink mb-4">Simulation Results</h3>
@@ -668,10 +670,16 @@ function SimulationParamsPanel({
 /** Simulation Results Display */
 interface SimulationResultsProps {
   result: SimulateResponse;
+  initialValue: number;
 }
 
-function SimulationResults({ result }: SimulationResultsProps) {
-  const { metrics, telemetry, data_source } = result;
+function SimulationResults({ result, initialValue }: SimulationResultsProps) {
+  const { metrics, fan, histogram, telemetry, data_source } = result;
+
+  // Compute fixed y-axis range for fan chart (apples-to-apples comparison)
+  const fanMin = Math.min(...fan.p5, ...fan.p95, initialValue * 0.5);
+  const fanMax = Math.max(...fan.p5, ...fan.p95, initialValue * 1.5);
+  const yAxisRange: [number, number] = [Math.floor(fanMin / 10000) * 10000, Math.ceil(fanMax / 10000) * 10000];
 
   return (
     <div className="bg-surface border border-line rounded-lg p-4 space-y-4">
@@ -701,6 +709,12 @@ function SimulationResults({ result }: SimulationResultsProps) {
         <MetricCard label="MDD P50" value={metrics.mdd_p50} format="percent" color="muted" />
         <MetricCard label="MDD P95" value={metrics.mdd_p95} format="percent" color="tyrian" />
         <MetricCard label="MDD P99" value={metrics.mdd_p99} format="percent" color="tyrian" />
+      </div>
+
+      {/* Charts */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <FanChart fan={fan} initialValue={initialValue} yAxisRange={yAxisRange} title="Portfolio Value Fan Chart" />
+        <LossHistogram histogram={histogram} metrics={metrics} initialValue={initialValue} title="Loss Distribution" />
       </div>
 
       {/* Component CVaR */}

@@ -2426,3 +2426,73 @@ TOTAL                     0      0   100%
 ```
 
 All gates pass. Task 6.2 complete; ready for Task 6.3 (Fan chart and loss histogram).
+
+### Task 6.3: Fan chart and loss histogram — DONE
+
+Files created:
+- `web/src/components/FanChart.tsx` — Cornucopia fan chart with nested translucent quantile bands (P5-P95, P10-P90, P25-P75), solid gilt median line, up to 50 sample paths, fixed y-axis range for apples-to-apples comparison
+- `web/src/components/FanChart.test.tsx` — Unit tests verifying quantile band ordering, array length consistency, paths_used positivity, sample paths ≤ 50
+- `web/src/components/LossHistogram.tsx` — 100-bin loss/return distribution with shaded tail regions (VaR 95%–99% light, beyond VaR 99% darker), labeled vertical marker lines for VaR 95%, VaR 99%, CVaR 95%, CVaR 99% matching exact API payload values
+- `web/src/components/LossHistogram.test.tsx` — Unit tests verifying VaR/CVaR marker positions match API values, CVaR ≥ VaR, histogram edges/counts relationship, monotonic edges, markers within histogram range
+
+Files modified:
+- `web/package.json` — Added `echarts` dependency
+- `web/src/components/PortfolioBuilder.tsx` — Wired FanChart and LossHistogram into SimulationResults display with fixed y-axis range
+
+Done when commands and real outputs:
+
+**`npm test` (inside web/):**
+```
+Test Suites: 4 passed, 4 total
+Tests:       53 passed, 53 total
+Snapshots:   0 total
+Time:        2.395 s
+Ran all test suites.
+```
+
+**`npm run lint` (inside web/):**
+```
+✔ No ESLint warnings or errors
+```
+
+**`npm run build` (inside web/):**
+```
+▲ Next.js 14.2.35
+Creating an optimized production build ...
+✓ Compiled successfully
+Linting and checking validity of types ...
+Collecting page data ...
+Generating static pages (0/4) ...
+Generating static pages (1/4)
+Generating static pages (2/4)
+Generating static pages (3/4)
+✓ Generating static pages (4/4)
+Finalizing page optimization ...
+Route (app)                              Size     First Load JS
+┌ ○ /                                    138 B          87.4 kB
+└ ○ /_not-found                          873 B          88.1 kB
++ First Load JS shared by all            87.2 kB
+  ├ chunks/117-e5476d4bdcce692a.js       31.7 kB
+  ├ chunks/fd9d1056-749e5812300142af.js  53.6 kB
+  └ other shared chunks (total)          1.86 kB
+```
+
+**`make lint typecheck test-ci` (repo root):**
+```
+uv run ruff format --check .
+60 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 29 source files
+uv run pytest -m "not gpu and not network and not llm" ...
+257 passed, 6 skipped, 1 deselected, 26 warnings in 46.92s
+uv run coverage report --include="engine/*" --fail-under=90
+TOTAL                    1612     65    96%
+uv run coverage report --include="api/*" --fail-under=80
+TOTAL                           595     50    92%
+uv run coverage report --include="copilot/*" --fail-under=80
+TOTAL                     0      0   100%
+```
+
+All gates pass. Task 6.3 complete; ready for Task 6.4 (Stress cards, manual shock form, telemetry bar).
