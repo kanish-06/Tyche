@@ -191,7 +191,7 @@ export default function StressCards({ result, className = '' }: StressCardsProps
 
   return (
     <section
-      className={`bg-surface border border-line rounded-lg p-4 space-y-3 ${className}`}
+      className={`tyche-card tyche-stress-cards bg-surface border border-line rounded-lg p-4 space-y-3 ${className}`}
       aria-label="Baseline versus stressed metrics"
       data-testid="stress-cards"
     >
@@ -209,15 +209,15 @@ export default function StressCards({ result, className = '' }: StressCardsProps
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="tyche-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map(row => (
           <div
             key={row.key}
             data-testid={`stress-card-${row.key}`}
-            className="bg-bg/50 border border-line rounded-lg p-3"
+            className="tyche-stress-card bg-bg/50 border border-line rounded-lg p-3"
           >
             <h4 className="text-xs text-muted">{row.label}</h4>
-            <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+            <dl className="tyche-stress-card-values mt-2 grid grid-cols-3 gap-2 text-sm">
               <div>
                 <dt className="text-xs text-muted">Baseline</dt>
                 <dd

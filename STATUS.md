@@ -2583,3 +2583,81 @@ TOTAL                     0      0   100%
 ```
 
 All gates pass. Task 6.4 complete; ready for Task 6.5 (Loading, error and empty states; responsive pass).
+
+### Task 6.5: Loading, error and empty states; responsive pass — DONE
+
+Files created:
+- `web/src/lib/api-errors.ts` — parses typed `{ error: { code, message, details } }` envelopes and maps `VALIDATION`, `DATA_UNAVAILABLE`, `WORK_LIMIT`, `GPU_BUSY`, `OUT_OF_MEMORY`, `LLM_UNAVAILABLE`, and network failures to human-readable retry guidance.
+- `web/src/components/ErrorBanner.tsx` — inline error banner with typed code attribute, server detail, retry guidance, and optional retry button.
+- `web/src/components/LoadingSkeletons.tsx` — layout-stable skeletons for `/portfolio/fetch-data`, `/simulate`, and `/stress-test`.
+- `web/src/components/EmptyState.tsx` — pre-run empty state with "Load sample portfolio" button.
+- `web/src/lib/api-errors.test.ts` — tests typed envelope parsing and each error-code mapping.
+- `web/src/components/ErrorBanner.test.tsx` — tests banner rendering, code mapping, and retry callback.
+- `web/src/components/LoadingSkeletons.test.tsx` — tests all three skeleton variants.
+- `web/src/components/PortfolioBuilder.empty.test.tsx` — tests empty state + sample portfolio (4 assets, 100% total, valid/runnable) and `/simulate` loading skeleton.
+
+Files modified:
+- `web/src/lib/simulation.ts` — added `SAMPLE_PORTFOLIO` and `createSamplePortfolioRows()` (AAPL 35%, MSFT 30%, TLT 20%, GLD 15% = 100%).
+- `web/src/components/PortfolioBuilder.tsx` — wired empty state, sample load action, simulation skeleton, typed `ErrorBanner`, and responsive semantic classes.
+- `web/src/components/ManualShockForm.tsx` — wired typed `ErrorBanner` and `StressSkeleton` during `/stress-test`.
+- `web/src/components/FanChart.tsx` — responsive chart class, ResizeObserver sizing, reduced-motion animation toggle.
+- `web/src/components/LossHistogram.tsx` — responsive chart class, ResizeObserver sizing, reduced-motion animation toggle.
+- `web/src/components/StressCards.tsx` — responsive card/grid classes.
+- `web/src/components/TelemetryBar.tsx` — responsive wrap class.
+- `web/src/app/globals.css` — real responsive layout rules for 390px and 1440px, skeleton shimmer styles, error/empty-state styles, and explicit `prefers-reduced-motion: reduce` handling for skeleton shimmer and UI transitions.
+- `STATUS.md` — added this Task 6.5 record.
+
+Done when commands and real outputs:
+
+**`npm --prefix web test -- --runInBand`:**
+```
+> tyche-web@0.1.0 test
+> jest --runInBand
+
+Test Suites: 11 passed, 11 total
+Tests:       91 passed, 91 total
+Snapshots:   0 total
+Time:        3.816 s, estimated 4 s
+Ran all test suites.
+```
+(The pre-existing Jest `setupFilesAfterEnvironment` validation warning was still printed twice; all suites passed.)
+
+**`npm --prefix web run lint`:**
+```
+> tyche-web@0.1.0 lint
+> next lint
+
+✔ No ESLint warnings or errors
+```
+
+**`npm --prefix web run build`:**
+```
+> tyche-web@0.1.0 build
+> next build
+
+  ▲ Next.js 14.2.35
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4) ...
+   Generating static pages (2/4) ...
+   Generating static pages (3/4) ...
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    385 kB          472 kB
+└ ○ /_not-found                          873 B          88.2 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/117-9776bcfde68b9ed6.js       31.7 kB
+  ├ chunks/fd9d1056-88c8a1669018f964.js  53.6 kB
+  └ other shared chunks (total)           1.92 kB
+
+○  (Static)  prerendered as static content
+```
+
+All gates pass. Task 6.5 complete; ready for Stage 6 Playwright exit-gate test.

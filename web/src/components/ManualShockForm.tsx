@@ -2,8 +2,11 @@
 
 import { useRef, useState } from 'react';
 import { apiPost } from '@/lib/api-client';
+import { createClientError, mapApiError } from '@/lib/api-errors';
 import { normalizeTicker } from '@/lib/simulation';
 import type { components } from '@/lib/api-types';
+import ErrorBanner from './ErrorBanner';
+import { StressSkeleton } from './LoadingSkeletons';
 
 type SimulateRequest = components['schemas']['SimulateRequest'];
 type ShockSpec = components['schemas']['ShockSpec'];
@@ -149,7 +152,7 @@ export default function ManualShockForm({
 }: ManualShockFormProps) {
   const [values, setValues] = useState<ManualShockValues>(DEFAULT_MANUAL_SHOCK_VALUES);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const overrideIdRef = useRef(0);
 
   function updateValues(patch: Partial<ManualShockValues>) {
@@ -187,7 +190,7 @@ export default function ManualShockForm({
     const validationErrors = validateManualShockValues(values);
     if (validationErrors.length > 0) {
       const message = validationErrors.join('; ');
-      setError(message);
+      setError(createClientError('VALIDATION', message));
       onError?.(message);
       return;
     }
@@ -200,12 +203,9 @@ export default function ManualShockForm({
       const response = await apiPost<StressTestResponse>('/stress-test', request);
       onResult?.(response);
     } catch (err) {
-      const requestError = err as Error & { status?: number; body?: unknown };
-      const message = requestError.body
-        ? JSON.stringify(requestError.body)
-        : requestError.message;
-      setError(message);
-      onError?.(message);
+      setError(err);
+      const mapped = mapApiError(err);
+      onError?.(mapped.detail ?? mapped.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -216,8 +216,9 @@ export default function ManualShockForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`bg-surface border border-line rounded-lg p-4 space-y-4 ${className}`}
+      className={`tyche-card tyche-shock-form bg-surface border border-line rounded-lg p-4 space-y-4 ${className}`}
       aria-label="Manual shock"
+      aria-busy={isSubmitting}
     >
       <div>
         <h3 className="font-display text-lg font-normal text-ink">Manual shock</h3>
@@ -228,7 +229,7 @@ export default function ManualShockForm({
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-ink">Target</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="tyche-shock-grid grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="shock-scope" className="block text-sm text-ink mb-1">
               Shock target scope
@@ -265,7 +266,7 @@ export default function ManualShockForm({
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-ink">Shock parameters</legend>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="tyche-shock-grid tyche-shock-grid-3 grid gap-3 sm:grid-cols-3">
           <div>
             <label htmlFor="shock-price" className="block text-sm text-ink mb-1">
               Price shock
@@ -318,7 +319,7 @@ export default function ManualShockForm({
 
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-ink">Timing and correlation</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="tyche-shock-grid grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="shock-path" className="block text-sm text-ink mb-1">
               Shock timing
@@ -352,7 +353,7 @@ export default function ManualShockForm({
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="tyche-shock-overrides-header flex items-center justify-between">
             <span className="text-sm text-ink">Correlation overrides</span>
             <button
               type="button"
@@ -369,7 +370,7 @@ export default function ManualShockForm({
           )}
 
           {values.corrOverrides.map((row, index) => (
-            <div key={row.id} className="grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto] items-end">
+            <div key={row.id} className="tyche-override-row grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto] items-end">
               <div>
                 <label htmlFor={`${row.id}-a`} className="block text-xs text-muted mb-1">
                   Ticker A
@@ -427,19 +428,17 @@ export default function ManualShockForm({
         </div>
       </fieldset>
 
-      {error && (
-        <div className="bg-tyrian/10 border border-tyrian text-tyrian rounded-lg p-3 text-sm" role="alert">
-          <strong>Stress test failed:</strong> {error}
-        </div>
-      )}
+      {error !== null && <ErrorBanner error={error} title="Stress test failed" />}
 
       <button
         type="submit"
         disabled={disabled || isSubmitting}
-        className="w-full bg-tyrian text-white px-6 py-3 rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+        className="tyche-btn tyche-btn-stress w-full bg-tyrian text-white px-6 py-3 rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
       >
         {isSubmitting ? 'Running stress test...' : 'Stress test'}
       </button>
+
+      {isSubmitting && <StressSkeleton />}
     </form>
   );
 }

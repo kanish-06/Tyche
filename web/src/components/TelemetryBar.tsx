@@ -38,7 +38,7 @@ export default function TelemetryBar({
     <section
       aria-label="Run telemetry"
       data-testid="telemetry-bar"
-      className={`flex flex-wrap items-center gap-x-4 gap-y-2 bg-bg/50 border border-line rounded-lg px-3 py-2 text-xs text-muted ${className}`}
+      className={`tyche-telemetry flex flex-wrap items-center gap-x-4 gap-y-2 bg-bg/50 border border-line rounded-lg px-3 py-2 text-xs text-muted ${className}`}
     >
       <span className="flex items-center gap-2">
         <span

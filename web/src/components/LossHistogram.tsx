@@ -23,6 +23,11 @@ function getCSSVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export default function LossHistogram({ histogram, metrics, initialValue, title, className }: LossHistogramProps) {
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstanceRef = useRef<echarts.ECharts | null>(null);
@@ -250,6 +255,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
           },
         })),
       ],
+      animation: !prefersReducedMotion(),
       animationDuration: 800,
       animationEasing: 'cubicOut' as const,
     };
@@ -264,9 +270,13 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
 
     const handleResize = () => instance.resize();
     window.addEventListener('resize', handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(chartRef.current);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       instance.dispose();
       chartInstanceRef.current = null;
     };
@@ -281,7 +291,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
   return (
     <div
       ref={chartRef}
-      className={`w-full h-[480px] bg-surface border border-line rounded-lg ${className || ''}`}
+      className={`tyche-chart w-full h-[480px] bg-surface border border-line rounded-lg ${className || ''}`}
       role="img"
       aria-label={title || 'Loss histogram with VaR and CVaR markers'}
     />

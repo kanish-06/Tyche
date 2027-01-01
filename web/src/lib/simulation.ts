@@ -102,6 +102,23 @@ export const PARAM_BOUNDS = {
 /** Weight sum tolerance for 100% validation */
 export const WEIGHT_TOLERANCE = 1e-4;
 
+/** Ready-to-run 4-asset sample portfolio totaling exactly 100%. */
+export const SAMPLE_PORTFOLIO: ReadonlyArray<{ ticker: string; weight: number }> = [
+  { ticker: 'AAPL', weight: 0.35 },
+  { ticker: 'MSFT', weight: 0.3 },
+  { ticker: 'TLT', weight: 0.2 },
+  { ticker: 'GLD', weight: 0.15 },
+];
+
+/** Create fresh TickerRow entries for the sample portfolio. */
+export function createSamplePortfolioRows(): TickerRow[] {
+  return SAMPLE_PORTFOLIO.map(holding => ({
+    id: generateId(),
+    ticker: holding.ticker,
+    weight: holding.weight,
+  }));
+}
+
 /** Convert form data to SimulateRequest payload */
 export function toSimulateRequest(
   tickers: string[],

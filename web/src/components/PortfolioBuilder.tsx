@@ -13,33 +13,33 @@ import {
   normalizeTicker,
   balanceWeights,
   validateForm,
+  createSamplePortfolioRows,
 } from '@/lib/simulation';
 import { apiPost } from '@/lib/api-client';
+import { createClientError } from '@/lib/api-errors';
 import type { components } from '@/lib/api-types';
 import FanChart from './FanChart';
 import LossHistogram from './LossHistogram';
 import StressCards from './StressCards';
 import ManualShockForm from './ManualShockForm';
 import TelemetryBar from './TelemetryBar';
+import ErrorBanner from './ErrorBanner';
+import EmptyState from './EmptyState';
+import { SimulationSkeleton } from './LoadingSkeletons';
 
 type StressTestResponse = components['schemas']['StressTestResponse'];
 
 /** Portfolio Builder Component */
 export default function PortfolioBuilder() {
   // Ticker rows state
-  const [rows, setRows] = useState<TickerRow[]>([
-    { id: generateId(), ticker: 'AAPL', weight: 0.35 },
-    { id: generateId(), ticker: 'MSFT', weight: 0.30 },
-    { id: generateId(), ticker: 'TLT', weight: 0.20 },
-    { id: generateId(), ticker: 'GLD', weight: 0.15 },
-  ]);
+  const [rows, setRows] = useState<TickerRow[]>(() => createSamplePortfolioRows());
 
   // Simulation parameters state
   const [params, setParams] = useState<SimulationParams>(DEFAULT_SIMULATION_PARAMS);
 
   // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<unknown>(null);
   const [lastResult, setLastResult] = useState<SimulateResponse | null>(null);
   const [stressResult, setStressResult] = useState<StressTestResponse | null>(null);
 
@@ -81,6 +81,12 @@ export default function PortfolioBuilder() {
     setRows(prev => balanceWeights(prev));
   }, []);
 
+  // Load a valid 4-asset sample portfolio totaling exactly 100%
+  const handleLoadSample = useCallback(() => {
+    setRows(createSamplePortfolioRows());
+    setSubmitError(null);
+  }, []);
+
   // Handle parameter changes
   const handleParamChange = useCallback(<K extends keyof SimulationParams>(
     key: K,
@@ -114,12 +120,10 @@ export default function PortfolioBuilder() {
     }));
   }, []);
 
-  // Submit simulation
-  const handleSubmit = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  // Run simulation
+  const runSimulation = useCallback(async () => {
     if (!validation.isValid) {
-      setSubmitError(validation.errors.join('; '));
+      setSubmitError(createClientError('VALIDATION', validation.errors.join('; ')));
       return;
     }
 
@@ -135,12 +139,17 @@ export default function PortfolioBuilder() {
       setLastResult(response);
       setStressResult(null);
     } catch (err) {
-      const error = err as Error & { status?: number; body?: unknown };
-      setSubmitError(error.body ? JSON.stringify(error.body) : error.message);
+      setSubmitError(err);
     } finally {
       setIsSubmitting(false);
     }
   }, [rows, params, validation]);
+
+  // Submit simulation
+  const handleSubmit = useCallback((e: React.FormEvent) => {
+    e.preventDefault();
+    void runSimulation();
+  }, [runSimulation]);
 
   // Weight input change handler (handles both slider and number input)
   const handleWeightChange = useCallback((id: string, value: number) => {
@@ -158,16 +167,16 @@ export default function PortfolioBuilder() {
   const isWeightValid = validation.weightDeviation <= WEIGHT_TOLERANCE;
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-8 font-body">
+    <div className="tyche-shell w-full max-w-7xl mx-auto p-4 md:p-8 space-y-8 font-body">
       {/* Header */}
-      <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-line">
-        <div>
-          <h1 className="font-display text-3xl md:text-4xl font-normal text-ink">Portfolio Builder</h1>
+      <header className="tyche-header flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-line">
+        <div className="tyche-header-title">
+          <h1 className="font-display text-3xl md:text-4xl font-normal text-ink">Tyche</h1>
           <p className="text-muted mt-1">Configure your portfolio and run Monte Carlo simulation</p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="tyche-header-actions flex items-center gap-4">
           {/* Live total weight indicator */}
-          <div className={`flex items-center gap-2 px-4 py-2 rounded-lg border font-mono text-lg tabular-nums ${
+          <div className={`tyche-total-weight flex items-center gap-2 px-4 py-2 rounded-lg border font-mono text-lg tabular-nums ${
             isWeightValid ? 'bg-verdigris/10 border-verdigris text-verdigris' : 'bg-tyrian/10 border-tyrian text-tyrian'
           }`}>
             <span className="text-muted">Total Weight:</span>
@@ -190,9 +199,9 @@ export default function PortfolioBuilder() {
       </header>
 
       {/* Main content grid */}
-      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="tyche-main-grid grid gap-8 lg:grid-cols-3">
         {/* Left column: Ticker rows */}
-        <section className="lg:col-span-2 space-y-4">
+        <section className="tyche-primary-column lg:col-span-2 space-y-4" aria-label="Portfolio configuration">
           <h2 className="font-display text-xl font-normal text-ink">Portfolio Holdings</h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -273,31 +282,22 @@ export default function PortfolioBuilder() {
         </section>
 
         {/* Right column: Results / Help */}
-        <section className="space-y-4">
-          {lastResult ? (
+        <section className="tyche-secondary-column space-y-4" aria-label="Simulation results and stress testing">
+          {isSubmitting ? (
+            <SimulationSkeleton />
+          ) : lastResult ? (
             <SimulationResults result={lastResult} initialValue={params.initial_value} />
           ) : (
-            <div className="bg-surface border border-line rounded-lg p-6">
-              <h3 className="font-display text-lg font-normal text-ink mb-4">Simulation Results</h3>
-              <p className="text-muted text-sm">
-                Configure your portfolio and click <strong className="text-ink">Run Simulation</strong> to see risk metrics,
-                fan chart, and histogram.
-              </p>
-              <div className="mt-4 space-y-2 text-xs text-muted">
-                <p>• VaR / CVaR at 95% and 99%</p>
-                <p>• Max drawdown percentiles</p>
-                <p>• Probability of loss & ruin</p>
-                <p>• Component CVaR breakdown</p>
-              </div>
-            </div>
+            <EmptyState onLoadSample={handleLoadSample} />
           )}
 
           {/* Error display */}
-          {submitError && (
-            <div className="bg-tyrian/10 border border-tyrian text-tyrian rounded-lg p-4 text-sm" role="alert">
-              <strong>Simulation failed:</strong>
-              <pre className="mt-2 whitespace-pre-wrap text-xs overflow-auto max-h-40">{submitError}</pre>
-            </div>
+          {submitError !== null && (
+            <ErrorBanner
+              error={submitError}
+              title="Simulation failed"
+              onRetry={runSimulation}
+            />
           )}
 
           {/* Manual stress form */}
@@ -309,7 +309,7 @@ export default function PortfolioBuilder() {
 
       {/* Stress test results */}
       {stressResult && (
-        <section className="space-y-4" aria-label="Stress test results">
+        <section className="tyche-stress-section space-y-4" aria-label="Stress test results">
           <h2 className="font-display text-xl font-normal text-ink">Stress Test Results</h2>
           <StressCards result={stressResult} />
           <TelemetryBar
@@ -320,7 +320,7 @@ export default function PortfolioBuilder() {
       )}
 
       {/* Footer */}
-      <footer className="text-center text-muted text-sm py-8 border-t border-line">
+      <footer className="tyche-footer text-center text-muted text-sm py-8 border-t border-line">
         <p>Educational project. Not investment advice.</p>
         <p className="mt-1">Tyche Risk Engine — GPU-accelerated Monte Carlo simulation</p>
       </footer>
@@ -353,12 +353,12 @@ function TickerRowComponent({
   const weightPercent = row.weight * 100;
 
   return (
-    <div className="bg-surface border border-line rounded-lg p-4 space-y-3" role="listitem">
-      <div className="flex items-center gap-3">
-        <span className="text-muted text-sm font-mono tabular-nums w-8 text-right">{index + 1}.</span>
+    <div className="tyche-card bg-surface border border-line rounded-lg p-4 space-y-3" role="listitem">
+      <div className="tyche-ticker-row flex items-center gap-3">
+        <span className="tyche-ticker-index text-muted text-sm font-mono tabular-nums w-8 text-right">{index + 1}.</span>
 
         {/* Ticker input */}
-        <div className="flex-1 max-w-xs">
+        <div className="tyche-ticker-field flex-1 max-w-xs">
           <label htmlFor={`ticker-${row.id}`} className="sr-only">Ticker</label>
           <input
             id={`ticker-${row.id}`}
@@ -373,9 +373,9 @@ function TickerRowComponent({
         </div>
 
         {/* Weight input + slider */}
-        <div className="flex-1 max-w-md">
+        <div className="tyche-ticker-weight flex-1 max-w-md">
           <label htmlFor={`weight-${row.id}`} className="sr-only">Weight</label>
-          <div className="flex items-center gap-2">
+          <div className="tyche-weight-control flex items-center gap-2">
             <input
               id={`weight-${row.id}`}
               type="number"
@@ -387,7 +387,7 @@ function TickerRowComponent({
               step="0.01"
               min="0"
               max="100"
-              className="w-24 bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums text-right"
+              className="tyche-weight-number w-24 bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums text-right"
               aria-label={`Weight for ${row.ticker || `row ${index + 1}`}`}
             />
             <span className="text-muted w-5">%</span>
@@ -398,14 +398,14 @@ function TickerRowComponent({
               step="0.01"
               value={weightPercent}
               onChange={e => onWeightChange(row.id, parseFloat(e.target.value) / 100)}
-              className="flex-1 h-2 bg-line rounded-full appearance-none accent-verdigris"
+              className="tyche-weight-slider flex-1 h-2 bg-line rounded-full appearance-none accent-verdigris"
               aria-label={`Weight slider for ${row.ticker || `row ${index + 1}`}`}
             />
           </div>
         </div>
 
         {/* Weight display */}
-        <div className={`font-mono tabular-nums text-sm ${isWeightValid ? 'text-verdigris' : 'text-tyrian'} w-20 text-right`}>
+        <div className={`tyche-ticker-weight-display font-mono tabular-nums text-sm ${isWeightValid ? 'text-verdigris' : 'text-tyrian'} w-20 text-right`}>
           {formatWeight(row.weight)}
         </div>
 
@@ -414,7 +414,7 @@ function TickerRowComponent({
           <button
             type="button"
             onClick={() => onRemove(row.id)}
-            className="p-2 text-muted hover:text-tyrian hover:bg-tyrian/10 rounded transition-colors"
+            className="tyche-icon-button p-2 text-muted hover:text-tyrian hover:bg-tyrian/10 rounded transition-colors"
             aria-label={`Remove ${row.ticker || `row ${index + 1}`}`}
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -446,10 +446,10 @@ function SimulationParamsPanel({
   const isJump = dist.kind === 'jump';
 
   return (
-    <fieldset className="bg-surface border border-line rounded-lg p-4 space-y-4">
+    <fieldset className="tyche-card bg-surface border border-line rounded-lg p-4 space-y-4">
       <legend className="font-display text-lg font-normal text-ink">Simulation Parameters</legend>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="tyche-params-grid grid gap-4 md:grid-cols-2">
         {/* Horizon */}
         <div>
           <label htmlFor="horizon_days" className="block text-sm font-medium text-ink mb-1">Horizon (days)</label>
@@ -716,8 +716,8 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
   const yAxisRange: [number, number] = [Math.floor(fanMin / 10000) * 10000, Math.ceil(fanMax / 10000) * 10000];
 
   return (
-    <div className="bg-surface border border-line rounded-lg p-4 space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="tyche-results bg-surface border border-line rounded-lg p-4 space-y-4">
+      <div className="tyche-results-header flex items-center justify-between">
         <h3 className="font-display text-lg font-normal text-ink">Results</h3>
         <span className={`px-2 py-1 rounded text-xs font-medium ${
           data_source === 'live' ? 'bg-verdigris/10 text-verdigris' :
@@ -730,7 +730,7 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
       </div>
 
       {/* Key metrics grid */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="tyche-metric-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <MetricCard label="VaR 95%" value={metrics.var_95} format="currency" color="verdigris" />
         <MetricCard label="CVaR 95%" value={metrics.cvar_95} format="currency" color="verdigris" />
         <MetricCard label="VaR 99%" value={metrics.var_99} format="currency" color="tyrian" />
@@ -746,7 +746,7 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
       </div>
 
       {/* Charts */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="tyche-chart-grid grid gap-6 lg:grid-cols-2">
         <FanChart fan={fan} initialValue={initialValue} yAxisRange={yAxisRange} title="Portfolio Value Fan Chart" />
         <LossHistogram histogram={histogram} metrics={metrics} initialValue={initialValue} title="Loss Distribution" />
       </div>
@@ -791,7 +791,7 @@ function MetricCard({ label, value, format, color }: MetricCardProps) {
       : `${(value * 100).toFixed(2)}%`;
 
   return (
-    <div className={`bg-bg/50 border border-line rounded-lg p-3`}>
+    <div className="tyche-metric-card bg-bg/50 border border-line rounded-lg p-3">
       <div className="text-xs text-muted uppercase tracking-wide">{label}</div>
       <div className={`font-body tabular-nums text-lg font-semibold ${colorClass} mt-1`}>{formattedValue}</div>
     </div>

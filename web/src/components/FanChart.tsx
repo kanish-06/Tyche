@@ -20,6 +20,11 @@ function getCSSVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export default function FanChart({ fan, initialValue: _initialValue, yAxisRange, title, className }: FanChartProps) {
   const chartRef = useRef<HTMLDivElement>(null);
   const chartInstanceRef = useRef<echarts.ECharts | null>(null);
@@ -158,6 +163,7 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
         medianSeries,
         ...samplePathsSeries,
       ],
+      animation: !prefersReducedMotion(),
       animationDuration: 800,
       animationEasing: 'cubicOut' as const,
     };
@@ -172,9 +178,13 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
 
     const handleResize = () => instance.resize();
     window.addEventListener('resize', handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(chartRef.current);
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       instance.dispose();
       chartInstanceRef.current = null;
     };
@@ -189,7 +199,7 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
   return (
     <div
       ref={chartRef}
-      className={`w-full h-[480px] bg-surface border border-line rounded-lg ${className || ''}`}
+      className={`tyche-chart w-full h-[480px] bg-surface border border-line rounded-lg ${className || ''}`}
       role="img"
       aria-label={title || 'Fan chart showing portfolio value quantiles over time'}
     />
