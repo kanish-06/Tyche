@@ -191,35 +191,35 @@ export default function StressCards({ result, className = '' }: StressCardsProps
 
   return (
     <section
-      className={`tyche-card tyche-stress-cards bg-surface border border-line rounded-lg p-4 space-y-3 ${className}`}
+      className={`tyche-card tyche-stress-cards ${className}`}
       aria-label="Baseline versus stressed metrics"
       data-testid="stress-cards"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg font-normal text-ink">Baseline vs stressed</h3>
-        <div className="flex items-center gap-3 text-xs text-muted">
-          <span className="flex items-center gap-1">
-            <span className="inline-block w-3 border-t-2 border-verdigris" aria-hidden="true" />
+      <div className="tyche-stress-header">
+        <h3 className="font-display tyche-panel-title">Baseline vs stressed</h3>
+        <div className="tyche-stress-legend">
+          <span className="tyche-legend-item">
+            <span className="tyche-legend-swatch" aria-hidden="true" />
             Baseline
           </span>
-          <span className="flex items-center gap-1">
-            <span className="inline-block w-3 border-t-2 border-dashed border-tyrian" aria-hidden="true" />
+          <span className="tyche-legend-item">
+            <span className="tyche-legend-swatch tyche-legend-swatch-stressed" aria-hidden="true" />
             Stressed
           </span>
         </div>
       </div>
 
-      <div className="tyche-card-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="tyche-card-grid">
         {rows.map(row => (
           <div
             key={row.key}
             data-testid={`stress-card-${row.key}`}
-            className="tyche-stress-card bg-bg/50 border border-line rounded-lg p-3"
+            className="tyche-stress-card"
           >
-            <h4 className="text-xs text-muted">{row.label}</h4>
-            <dl className="tyche-stress-card-values mt-2 grid grid-cols-3 gap-2 text-sm">
+            <h4>{row.label}</h4>
+            <dl className="tyche-stress-card-values">
               <div>
-                <dt className="text-xs text-muted">Baseline</dt>
+                <dt>Baseline</dt>
                 <dd
                   data-testid={`stress-card-${row.key}-baseline`}
                   data-raw-value={row.baseline ?? ''}
@@ -229,7 +229,7 @@ export default function StressCards({ result, className = '' }: StressCardsProps
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">Stressed</dt>
+                <dt>Stressed</dt>
                 <dd
                   data-testid={`stress-card-${row.key}-stressed`}
                   data-raw-value={row.stressed ?? ''}
@@ -239,11 +239,11 @@ export default function StressCards({ result, className = '' }: StressCardsProps
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">Δ</dt>
+                <dt>Δ</dt>
                 <dd
                   data-testid={`stress-card-${row.key}-delta`}
                   data-raw-delta={row.delta ?? ''}
-                  className={`font-body tabular-nums font-semibold ${deltaColorClass(row)}`}
+                  className={`font-body tabular-nums ${deltaColorClass(row)}`}
                 >
                   {formatDelta(row.delta, row.format)}
                 </dd>

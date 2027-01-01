@@ -8,14 +8,20 @@
 
 html,
 body {
+  width: 100%;
+  min-height: 100%;
   max-width: 100vw;
   overflow-x: hidden;
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   background-color: var(--bg);
   color: var(--ink);
-  line-height: 1.6;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-height: 100vh;
 }
 
 a {
@@ -55,13 +61,19 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---- Semantic layout used by the dashboard components ---- */
-html,
-body {
-  width: 100%;
-  min-height: 100%;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
+/* ---- Base form and control styling ---- */
 img,
 svg,
 canvas {
@@ -76,31 +88,181 @@ textarea {
   max-width: 100%;
 }
 
-input:not([type='range']):not([type='checkbox']):not([type='radio']),
-select {
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+input:not([type='range']):not([type='checkbox']):not([type='radio']):not(.tyche-weight-number),
+select,
+textarea {
   width: 100%;
   min-width: 0;
   background: var(--bg);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 0.375rem;
-  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  line-height: 1.35;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+input:not([type='range']):not([type='checkbox']):not([type='radio']):not(.tyche-weight-number):focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--verdigris);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--verdigris) 22%, transparent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+input[type='number'] {
+  font-variant-numeric: tabular-nums;
+}
+
+select {
+  cursor: pointer;
 }
 
 input[type='range'] {
   min-width: 0;
+  width: 100%;
   accent-color: var(--verdigris);
 }
 
 button {
   cursor: pointer;
+  font: inherit;
 }
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
 }
 
+/* ---- Shared button system ---- */
+.tyche-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.625rem;
+  padding: 0.65rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease,
+    box-shadow 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+
+.tyche-btn:hover:not(:disabled) {
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.tyche-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tyche-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.tyche-btn-primary {
+  background: var(--gilt);
+  border-color: var(--gilt);
+  color: var(--accent-ink);
+}
+
+.tyche-btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gilt) 86%, var(--ink));
+  border-color: color-mix(in srgb, var(--gilt) 86%, var(--ink));
+}
+
+.tyche-btn-verdigris {
+  background: var(--verdigris);
+  border-color: var(--verdigris);
+  color: var(--accent-ink);
+}
+
+.tyche-btn-verdigris:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--verdigris) 86%, var(--ink));
+  border-color: color-mix(in srgb, var(--verdigris) 86%, var(--ink));
+}
+
+.tyche-btn-secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.tyche-btn-secondary:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: var(--verdigris);
+}
+
+.tyche-btn-stress {
+  background: var(--tyrian);
+  border-color: var(--tyrian);
+  color: var(--accent-ink);
+}
+
+.tyche-btn-stress:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tyrian) 86%, var(--ink));
+  border-color: color-mix(in srgb, var(--tyrian) 86%, var(--ink));
+}
+
+.tyche-btn-block {
+  width: 100%;
+}
+
+.tyche-btn-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.tyche-btn-icon {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+}
+
+.tyche-spinner {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 1.15rem;
+  animation: tyche-spin 0.9s linear infinite;
+}
+
+@keyframes tyche-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- Semantic layout used by the dashboard components ---- */
 .tyche-shell {
   width: 100%;
   max-width: 80rem;
@@ -116,8 +278,34 @@ button:disabled {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 0.75rem;
-  padding: 1rem;
+  padding: 1.15rem;
   min-width: 0;
+}
+
+.tyche-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tyche-panel-title {
+  font-family: var(--font-display), Georgia, 'Times New Roman', serif;
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.tyche-section-heading {
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
 .tyche-header {
@@ -137,6 +325,11 @@ button:disabled {
   line-height: 1.15;
 }
 
+.tyche-header-title p {
+  color: var(--muted);
+  margin-top: 0.35rem;
+}
+
 .tyche-header-actions {
   display: flex;
   flex-wrap: wrap;
@@ -153,42 +346,41 @@ button:disabled {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
+  background: var(--surface);
   font-size: clamp(0.875rem, 3.5vw, 1.125rem);
   max-width: 100%;
 }
 
-.tyche-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  padding: 0.6rem 1rem;
+.tyche-total-weight.is-valid {
+  border-color: var(--verdigris);
+  background: color-mix(in srgb, var(--verdigris) 10%, var(--surface));
+}
+
+.tyche-total-weight.is-invalid {
+  border-color: var(--tyrian);
+  background: color-mix(in srgb, var(--tyrian) 10%, var(--surface));
+}
+
+.tyche-total-weight-label {
+  color: var(--muted);
+}
+
+.tyche-total-weight-value {
   font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-  transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  font-variant-numeric: tabular-nums;
 }
 
-.tyche-btn-primary {
-  background: var(--gilt);
-  color: #ffffff;
+.tyche-total-weight.is-valid .tyche-total-weight-value {
+  color: var(--verdigris);
 }
 
-.tyche-btn-secondary {
-  background: var(--surface);
-  color: var(--ink);
-  border-color: var(--line);
+.tyche-total-weight.is-invalid .tyche-total-weight-value {
+  color: var(--tyrian);
 }
 
-.tyche-btn-stress {
-  background: var(--tyrian);
-  color: #ffffff;
-}
-
-.tyche-btn:hover:not(:disabled) {
-  opacity: 0.92;
+.tyche-total-weight-delta {
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .tyche-main-grid {
@@ -205,11 +397,33 @@ button:disabled {
   gap: 1rem;
 }
 
-.tyche-ticker-row {
+/* ---- Portfolio builder / holding cards ---- */
+.tyche-builder-form {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.tyche-holdings-list {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
+  min-width: 0;
+}
+
+.tyche-ticker-card {
+  padding: 1rem;
+}
+
+.tyche-ticker-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'index ticker remove'
+    'index weight display';
+  align-items: center;
+  gap: 0.65rem 0.75rem;
   min-width: 0;
 }
 
@@ -218,72 +432,253 @@ button:disabled {
 }
 
 .tyche-ticker-index {
-  flex: 0 0 auto;
-  width: 1.5rem;
+  grid-area: index;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .tyche-ticker-field {
-  flex: 1 1 140px;
+  grid-area: ticker;
   min-width: 0;
 }
 
 .tyche-ticker-field input {
   width: 100%;
   text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .tyche-ticker-weight {
-  flex: 2 1 220px;
+  grid-area: weight;
   min-width: 0;
 }
 
 .tyche-weight-control {
-  display: flex;
+  display: grid;
+  grid-template-columns: 5.25rem auto minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
 }
 
 .tyche-weight-number {
-  width: 5rem;
-  flex: 0 0 auto;
+  width: 5.25rem;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.55rem;
   text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tyche-weight-number:focus {
+  outline: none;
+  border-color: var(--verdigris);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--verdigris) 22%, transparent);
+}
+
+.tyche-weight-suffix {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .tyche-weight-slider {
-  flex: 1 1 auto;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
   min-width: 0;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  accent-color: var(--verdigris);
+}
+
+.tyche-weight-slider::-webkit-slider-runnable-track {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.tyche-weight-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.3125rem;
+  border-radius: 50%;
+  background: var(--verdigris);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.tyche-weight-slider::-moz-range-track {
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.tyche-weight-slider::-moz-range-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--verdigris);
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.tyche-weight-slider:focus-visible {
+  outline: 2px solid var(--verdigris);
+  outline-offset: 2px;
 }
 
 .tyche-ticker-weight-display {
-  flex: 0 0 auto;
-  min-width: 4.5rem;
+  grid-area: display;
+  justify-self: end;
+  min-width: 4.75rem;
   text-align: right;
   white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .tyche-icon-button {
+  grid-area: remove;
+  justify-self: end;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
   flex: 0 0 auto;
-  padding: 0.4rem;
+  padding: 0.45rem;
   border: 0;
+  border-radius: 0.5rem;
   background: transparent;
   color: var(--muted);
-  border-radius: 0.375rem;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.tyche-icon-button:hover {
+  color: var(--tyrian);
+  background: color-mix(in srgb, var(--tyrian) 12%, transparent);
+}
+
+.tyche-icon-button svg {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.tyche-validation-errors {
+  background: color-mix(in srgb, var(--tyrian) 10%, var(--surface));
+  border: 1px solid var(--tyrian);
+  color: var(--tyrian);
+  border-radius: 0.5rem;
+  padding: 0.85rem 1rem;
+  font-size: 0.85rem;
+}
+
+.tyche-validation-errors ul {
+  list-style: disc;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* ---- Form sections, fields and labels ---- */
+.tyche-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.tyche-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.tyche-label-small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.tyche-hint {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.tyche-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--bg) 55%, var(--surface));
+  min-width: 0;
+}
+
+.tyche-section-title {
+  font-family: var(--font-display), Georgia, 'Times New Roman', serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
 .tyche-params-grid,
 .tyche-shock-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: 0.9rem;
+  min-width: 0;
 }
 
+.tyche-params-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.tyche-params-actions .tyche-btn {
+  width: 100%;
+}
+
+.tyche-form-status {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* ---- Results, metrics and stress cards ---- */
 .tyche-results {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1.15rem;
 }
 
 .tyche-results-header {
@@ -292,6 +687,44 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.tyche-source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.375rem;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.tyche-results-section {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.tyche-results-subtitle {
+  font-family: var(--font-display), Georgia, 'Times New Roman', serif;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--ink);
+  margin-bottom: 0.45rem;
+}
+
+.tyche-component-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tyche-component-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
 }
 
 .tyche-metric-grid,
@@ -305,12 +738,32 @@ button:disabled {
 .tyche-stress-card {
   min-width: 0;
   overflow-wrap: anywhere;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.tyche-metric-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tyche-metric-value {
+  margin-top: 0.25rem;
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .tyche-chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .tyche-chart {
@@ -322,13 +775,73 @@ button:disabled {
   background: var(--surface);
 }
 
+.tyche-stress-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tyche-stress-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.tyche-stress-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tyche-stress-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.tyche-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tyche-legend-swatch {
+  display: inline-block;
+  width: 1rem;
+  border-top: 2px solid var(--verdigris);
+}
+
+.tyche-legend-swatch-stressed {
+  border-top: 2px dashed var(--tyrian);
+}
+
+.tyche-stress-card h4 {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
 .tyche-stress-card-values {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.tyche-stress-card-values dt {
+  font-size: 0.7rem;
+  color: var(--muted);
 }
 
 .tyche-stress-card-values dd {
+  margin-top: 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -336,10 +849,15 @@ button:disabled {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 1rem;
+  gap: 0.4rem 1rem;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 0.75rem;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 65%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
 }
 
 .tyche-telemetry > span {
@@ -347,7 +865,78 @@ button:disabled {
   max-width: 100%;
 }
 
+.tyche-telemetry-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tyche-telemetry-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tyche-telemetry-source {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.tyche-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.tyche-badge-gpu {
+  background: var(--verdigris);
+  border-color: var(--verdigris);
+  color: var(--accent-ink);
+}
+
+.tyche-badge-cpu {
+  background: var(--bronze);
+  border-color: var(--bronze);
+  color: var(--accent-ink);
+}
+
+.tyche-badge-source {
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* ---- Manual shock form ---- */
 .tyche-shock-form {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1.2rem;
+}
+
+.tyche-shock-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tyche-shock-overrides {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
   min-width: 0;
 }
 
@@ -359,10 +948,17 @@ button:disabled {
   gap: 0.5rem;
 }
 
+.tyche-overrides-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
 .tyche-override-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  gap: 0.65rem;
   min-width: 0;
 }
 
@@ -573,7 +1169,22 @@ button:disabled {
   }
 }
 
-/* ---- Mobile at 390px: prevent overflow and keep controls usable ---- */
+/* ---- Small screens: keep controls usable and prevent overflow ---- */
+@media (max-width: 639px) {
+  .tyche-ticker-row {
+    gap: 0.55rem 0.6rem;
+  }
+
+  .tyche-weight-control {
+    grid-template-columns: 4.75rem auto minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+
+  .tyche-weight-number {
+    width: 4.75rem;
+  }
+}
+
 @media (max-width: 520px) {
   .tyche-shell {
     padding: 0.75rem;
@@ -597,21 +1208,8 @@ button:disabled {
     width: 100%;
   }
 
-  .tyche-ticker-row {
-    gap: 0.5rem;
-  }
-
-  .tyche-ticker-field,
-  .tyche-ticker-weight {
-    flex-basis: 100%;
-  }
-
-  .tyche-ticker-weight-display {
-    margin-left: auto;
-  }
-
   .tyche-override-row {
-    padding-bottom: 0.5rem;
+    padding-bottom: 0.65rem;
     border-bottom: 1px dashed var(--line);
   }
 
@@ -625,14 +1223,16 @@ button:disabled {
   }
 }
 
-/* Respect reduced motion for skeleton shimmer and UI transitions */
+/* Respect reduced motion for skeleton shimmer, spinner and UI transitions */
 @media (prefers-reduced-motion: reduce) {
   .tyche-skeleton {
     animation: none !important;
     background: var(--line);
   }
 
-  .tyche-btn {
+  .tyche-btn,
+  .tyche-spinner {
     transition: none !important;
+    animation: none !important;
   }
 }

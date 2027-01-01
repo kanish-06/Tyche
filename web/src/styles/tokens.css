@@ -9,6 +9,9 @@
   --gilt: #8A6A12;
   --tyrian: #7B2D5C;
   --bronze: #8C6A43;
+  /* Text on accent fills: light ink on dark light-mode accents,
+     dark ink on light dark-mode accents. */
+  --accent-ink: var(--surface);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +25,7 @@
     --gilt: #D9B65A;
     --tyrian: #D477A8;
     --bronze: #B8946A;
+    --accent-ink: var(--surface);
     color-scheme: dark;
   }
 }

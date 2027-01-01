@@ -167,22 +167,22 @@ export default function PortfolioBuilder() {
   const isWeightValid = validation.weightDeviation <= WEIGHT_TOLERANCE;
 
   return (
-    <div className="tyche-shell w-full max-w-7xl mx-auto p-4 md:p-8 space-y-8 font-body">
+    <div className="tyche-shell font-body">
       {/* Header */}
-      <header className="tyche-header flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-line">
+      <header className="tyche-header">
         <div className="tyche-header-title">
-          <h1 className="font-display text-3xl md:text-4xl font-normal text-ink">Tyche</h1>
-          <p className="text-muted mt-1">Configure your portfolio and run Monte Carlo simulation</p>
+          <h1 className="font-display">Tyche</h1>
+          <p>Configure your portfolio and run Monte Carlo simulation</p>
         </div>
-        <div className="tyche-header-actions flex items-center gap-4">
+        <div className="tyche-header-actions">
           {/* Live total weight indicator */}
-          <div className={`tyche-total-weight flex items-center gap-2 px-4 py-2 rounded-lg border font-mono text-lg tabular-nums ${
-            isWeightValid ? 'bg-verdigris/10 border-verdigris text-verdigris' : 'bg-tyrian/10 border-tyrian text-tyrian'
-          }`}>
-            <span className="text-muted">Total Weight:</span>
-            <span className="font-semibold">{totalWeightPct}%</span>
+          <div
+            className={`tyche-total-weight tabular-nums ${isWeightValid ? 'is-valid' : 'is-invalid'}`}
+          >
+            <span className="tyche-total-weight-label">Total Weight:</span>
+            <span className="tyche-total-weight-value">{totalWeightPct}%</span>
             {totalWeight > 0 && totalWeight !== 1 && (
-              <span className="text-xs text-muted">
+              <span className="tyche-total-weight-delta">
                 ({isWeightValid ? '✓' : `Δ ${(Math.abs(totalWeight - 1) * 100).toFixed(4)}%`})
               </span>
             )}
@@ -191,7 +191,7 @@ export default function PortfolioBuilder() {
             type="button"
             onClick={handleBalance}
             disabled={rows.filter(r => r.ticker.trim()).length === 0}
-            className="bg-gilt text-white px-4 py-2 rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+            className="tyche-btn tyche-btn-primary"
           >
             Balance to 100%
           </button>
@@ -199,14 +199,14 @@ export default function PortfolioBuilder() {
       </header>
 
       {/* Main content grid */}
-      <div className="tyche-main-grid grid gap-8 lg:grid-cols-3">
+      <div className="tyche-main-grid">
         {/* Left column: Ticker rows */}
-        <section className="tyche-primary-column lg:col-span-2 space-y-4" aria-label="Portfolio configuration">
-          <h2 className="font-display text-xl font-normal text-ink">Portfolio Holdings</h2>
+        <section className="tyche-primary-column" aria-label="Portfolio configuration">
+          <h2 className="font-display tyche-section-heading">Portfolio Holdings</h2>
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit} className="tyche-builder-form" noValidate>
             {/* Ticker rows */}
-            <div className="space-y-3" role="list" aria-label="Portfolio holdings">
+            <div className="tyche-holdings-list" role="list" aria-label="Portfolio holdings">
               {rows.map((row, index) => (
                 <TickerRowComponent
                   key={row.id}
@@ -227,9 +227,16 @@ export default function PortfolioBuilder() {
               <button
                 type="button"
                 onClick={addRow}
-                className="w-full md:w-auto bg-surface border border-line text-ink px-4 py-2 rounded-lg font-medium hover:bg-bg focus-visible:outline-verdigris transition-colors flex items-center gap-2"
+                className="tyche-btn tyche-btn-secondary tyche-btn-block"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg
+                  className="tyche-btn-icon"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                >
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                 </svg>
                 Add Ticker
@@ -238,8 +245,8 @@ export default function PortfolioBuilder() {
 
             {/* Validation errors */}
             {!validation.isValid && (
-              <div className="bg-tyrian/10 border border-tyrian text-tyrian rounded-lg p-4 text-sm" role="alert">
-                <ul className="list-disc list-inside space-y-1">
+              <div className="tyche-validation-errors" role="alert">
+                <ul>
                   {validation.errors.map((err, i) => (
                     <li key={i}>{err}</li>
                   ))}
@@ -256,15 +263,15 @@ export default function PortfolioBuilder() {
             />
 
             {/* Submit button */}
-            <div className="pt-4 border-t border-line">
+            <div className="tyche-params-actions">
               <button
                 type="submit"
                 disabled={!validation.isValid || isSubmitting}
-                className="w-full md:w-auto bg-verdigris text-white px-8 py-3 rounded-lg font-medium text-lg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-verdigris transition-opacity"
+                className="tyche-btn tyche-btn-verdigris tyche-btn-block"
               >
                 {isSubmitting ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                  <span className="tyche-btn-inline">
+                    <svg className="tyche-spinner" viewBox="0 0 24 24" aria-hidden="true">
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                     </svg>
@@ -274,7 +281,7 @@ export default function PortfolioBuilder() {
                   'Run Simulation'
                 )}
               </button>
-              <p className="text-muted text-sm mt-2">
+              <p className="tyche-form-status">
                 {validation.isValid ? 'Ready to simulate' : 'Fix validation errors above to enable'}
               </p>
             </div>
@@ -282,7 +289,7 @@ export default function PortfolioBuilder() {
         </section>
 
         {/* Right column: Results / Help */}
-        <section className="tyche-secondary-column space-y-4" aria-label="Simulation results and stress testing">
+        <section className="tyche-secondary-column" aria-label="Simulation results and stress testing">
           {isSubmitting ? (
             <SimulationSkeleton />
           ) : lastResult ? (
@@ -300,8 +307,8 @@ export default function PortfolioBuilder() {
             />
           )}
 
-          {/* Manual stress form */}
-          {baseRequest && (
+          {/* Manual stress form: only available once a baseline simulation exists */}
+          {lastResult && baseRequest && (
             <ManualShockForm baseRequest={baseRequest} onResult={setStressResult} />
           )}
         </section>
@@ -309,8 +316,8 @@ export default function PortfolioBuilder() {
 
       {/* Stress test results */}
       {stressResult && (
-        <section className="tyche-stress-section space-y-4" aria-label="Stress test results">
-          <h2 className="font-display text-xl font-normal text-ink">Stress Test Results</h2>
+        <section className="tyche-stress-section" aria-label="Stress test results">
+          <h2 className="font-display tyche-section-heading">Stress Test Results</h2>
           <StressCards result={stressResult} />
           <TelemetryBar
             telemetry={stressResult.stressed.telemetry}
@@ -320,9 +327,9 @@ export default function PortfolioBuilder() {
       )}
 
       {/* Footer */}
-      <footer className="tyche-footer text-center text-muted text-sm py-8 border-t border-line">
+      <footer className="tyche-footer">
         <p>Educational project. Not investment advice.</p>
-        <p className="mt-1">Tyche Risk Engine — GPU-accelerated Monte Carlo simulation</p>
+        <p>Tyche Risk Engine — GPU-accelerated Monte Carlo simulation</p>
       </footer>
     </div>
   );
@@ -353,12 +360,12 @@ function TickerRowComponent({
   const weightPercent = row.weight * 100;
 
   return (
-    <div className="tyche-card bg-surface border border-line rounded-lg p-4 space-y-3" role="listitem">
-      <div className="tyche-ticker-row flex items-center gap-3">
-        <span className="tyche-ticker-index text-muted text-sm font-mono tabular-nums w-8 text-right">{index + 1}.</span>
+    <div className="tyche-card tyche-ticker-card" role="listitem">
+      <div className="tyche-ticker-row">
+        <span className="tyche-ticker-index tabular-nums">{index + 1}.</span>
 
         {/* Ticker input */}
-        <div className="tyche-ticker-field flex-1 max-w-xs">
+        <div className="tyche-ticker-field">
           <label htmlFor={`ticker-${row.id}`} className="sr-only">Ticker</label>
           <input
             id={`ticker-${row.id}`}
@@ -366,16 +373,16 @@ function TickerRowComponent({
             value={row.ticker}
             onChange={e => onTickerChange(row.id, e.target.value)}
             placeholder="TICKER"
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink placeholder-muted focus:outline-none focus:border-verdigris font-body text-uppercase"
+            className="tyche-input"
             maxLength={10}
             autoComplete="off"
           />
         </div>
 
         {/* Weight input + slider */}
-        <div className="tyche-ticker-weight flex-1 max-w-md">
+        <div className="tyche-ticker-weight">
           <label htmlFor={`weight-${row.id}`} className="sr-only">Weight</label>
-          <div className="tyche-weight-control flex items-center gap-2">
+          <div className="tyche-weight-control">
             <input
               id={`weight-${row.id}`}
               type="number"
@@ -387,10 +394,10 @@ function TickerRowComponent({
               step="0.01"
               min="0"
               max="100"
-              className="tyche-weight-number w-24 bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums text-right"
+              className="tyche-weight-number tabular-nums"
               aria-label={`Weight for ${row.ticker || `row ${index + 1}`}`}
             />
-            <span className="text-muted w-5">%</span>
+            <span className="tyche-weight-suffix" aria-hidden="true">%</span>
             <input
               type="range"
               min="0"
@@ -398,14 +405,18 @@ function TickerRowComponent({
               step="0.01"
               value={weightPercent}
               onChange={e => onWeightChange(row.id, parseFloat(e.target.value) / 100)}
-              className="tyche-weight-slider flex-1 h-2 bg-line rounded-full appearance-none accent-verdigris"
+              className="tyche-weight-slider"
               aria-label={`Weight slider for ${row.ticker || `row ${index + 1}`}`}
             />
           </div>
         </div>
 
         {/* Weight display */}
-        <div className={`tyche-ticker-weight-display font-mono tabular-nums text-sm ${isWeightValid ? 'text-verdigris' : 'text-tyrian'} w-20 text-right`}>
+        <div
+          className={`tyche-ticker-weight-display tabular-nums ${
+            isWeightValid ? 'text-verdigris' : 'text-tyrian'
+          }`}
+        >
           {formatWeight(row.weight)}
         </div>
 
@@ -414,10 +425,10 @@ function TickerRowComponent({
           <button
             type="button"
             onClick={() => onRemove(row.id)}
-            className="tyche-icon-button p-2 text-muted hover:text-tyrian hover:bg-tyrian/10 rounded transition-colors"
+            className="tyche-icon-button"
             aria-label={`Remove ${row.ticker || `row ${index + 1}`}`}
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -446,13 +457,13 @@ function SimulationParamsPanel({
   const isJump = dist.kind === 'jump';
 
   return (
-    <fieldset className="tyche-card bg-surface border border-line rounded-lg p-4 space-y-4">
-      <legend className="font-display text-lg font-normal text-ink">Simulation Parameters</legend>
+    <section className="tyche-panel" aria-labelledby="simulation-parameters-title">
+      <h3 id="simulation-parameters-title" className="tyche-panel-title">Simulation Parameters</h3>
 
-      <div className="tyche-params-grid grid gap-4 md:grid-cols-2">
+      <div className="tyche-params-grid">
         {/* Horizon */}
-        <div>
-          <label htmlFor="horizon_days" className="block text-sm font-medium text-ink mb-1">Horizon (days)</label>
+        <div className="tyche-field">
+          <label htmlFor="horizon_days" className="tyche-label">Horizon (days)</label>
           <input
             id="horizon_days"
             type="number"
@@ -460,13 +471,13 @@ function SimulationParamsPanel({
             onChange={e => onParamChange('horizon_days', parseInt(e.target.value) || 1)}
             min={PARAM_BOUNDS.horizon_days.min}
             max={PARAM_BOUNDS.horizon_days.max}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
 
         {/* Paths */}
-        <div>
-          <label htmlFor="n_paths" className="block text-sm font-medium text-ink mb-1">Number of Paths</label>
+        <div className="tyche-field">
+          <label htmlFor="n_paths" className="tyche-label">Number of Paths</label>
           <input
             id="n_paths"
             type="number"
@@ -475,13 +486,13 @@ function SimulationParamsPanel({
             min={PARAM_BOUNDS.n_paths.min}
             max={PARAM_BOUNDS.n_paths.max}
             step={1000}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
 
         {/* Initial Value */}
-        <div>
-          <label htmlFor="initial_value" className="block text-sm font-medium text-ink mb-1">Initial Value ($)</label>
+        <div className="tyche-field">
+          <label htmlFor="initial_value" className="tyche-label">Initial Value ($)</label>
           <input
             id="initial_value"
             type="number"
@@ -490,13 +501,13 @@ function SimulationParamsPanel({
             min={PARAM_BOUNDS.initial_value.min}
             max={PARAM_BOUNDS.initial_value.max}
             step={1000}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
 
         {/* Seed */}
-        <div>
-          <label htmlFor="seed" className="block text-sm font-medium text-ink mb-1">Random Seed</label>
+        <div className="tyche-field">
+          <label htmlFor="seed" className="tyche-label">Random Seed</label>
           <input
             id="seed"
             type="number"
@@ -504,18 +515,18 @@ function SimulationParamsPanel({
             onChange={e => onParamChange('seed', parseInt(e.target.value) || 42)}
             min={PARAM_BOUNDS.seed.min}
             max={PARAM_BOUNDS.seed.max}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
 
         {/* Distribution Kind */}
-        <div>
-          <label htmlFor="distribution_kind" className="block text-sm font-medium text-ink mb-1">Return Distribution</label>
+        <div className="tyche-field">
+          <label htmlFor="distribution_kind" className="tyche-label">Return Distribution</label>
           <select
             id="distribution_kind"
             value={dist.kind}
             onChange={e => onDistributionChange('kind', e.target.value as DistributionKind)}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body"
+            className="tyche-input"
           >
             <option value="gaussian">Gaussian (Normal)</option>
             <option value="student_t">Student-t (Fat Tails)</option>
@@ -524,13 +535,13 @@ function SimulationParamsPanel({
         </div>
 
         {/* Drift Mode */}
-        <div>
-          <label htmlFor="drift_mode" className="block text-sm font-medium text-ink mb-1">Drift Mode</label>
+        <div className="tyche-field">
+          <label htmlFor="drift_mode" className="tyche-label">Drift Mode</label>
           <select
             id="drift_mode"
             value={params.drift_mode}
             onChange={e => onParamChange('drift_mode', e.target.value as DriftMode)}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body"
+            className="tyche-input"
           >
             <option value="shrunk">Shrunk (0.5×hist + 0.5×rf)</option>
             <option value="historical">Historical</option>
@@ -539,13 +550,13 @@ function SimulationParamsPanel({
         </div>
 
         {/* Precision */}
-        <div>
-          <label htmlFor="precision" className="block text-sm font-medium text-ink mb-1">Precision</label>
+        <div className="tyche-field">
+          <label htmlFor="precision" className="tyche-label">Precision</label>
           <select
             id="precision"
             value={params.precision}
             onChange={e => onParamChange('precision', e.target.value as PrecisionMode)}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body"
+            className="tyche-input"
           >
             <option value="float32">float32 (Fast)</option>
             <option value="float64">float64 (Accurate)</option>
@@ -553,13 +564,13 @@ function SimulationParamsPanel({
         </div>
 
         {/* Device */}
-        <div>
-          <label htmlFor="device" className="block text-sm font-medium text-ink mb-1">Device</label>
+        <div className="tyche-field">
+          <label htmlFor="device" className="tyche-label">Device</label>
           <select
             id="device"
             value={params.device}
             onChange={e => onParamChange('device', e.target.value as DeviceMode)}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body"
+            className="tyche-input"
           >
             <option value="auto">Auto</option>
             <option value="gpu">GPU</option>
@@ -569,8 +580,8 @@ function SimulationParamsPanel({
 
         {/* Student-t specific */}
         {isStudentT && (
-          <div>
-            <label htmlFor="df" className="block text-sm font-medium text-ink mb-1">Degrees of Freedom (ν)</label>
+          <div className="tyche-field">
+            <label htmlFor="df" className="tyche-label">Degrees of Freedom (ν)</label>
             <input
               id="df"
               type="number"
@@ -579,20 +590,20 @@ function SimulationParamsPanel({
               min={PARAM_BOUNDS.df.min}
               max={PARAM_BOUNDS.df.max}
               step={0.1}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+              className="tyche-input tabular-nums"
             />
           </div>
         )}
 
         {/* Student-t tail mixing */}
         {isStudentT && (
-          <div>
-            <label htmlFor="tail_mixing" className="block text-sm font-medium text-ink mb-1">Tail Mixing</label>
+          <div className="tyche-field">
+            <label htmlFor="tail_mixing" className="tyche-label">Tail Mixing</label>
             <select
               id="tail_mixing"
               value={dist.tail_mixing ?? 'path'}
               onChange={e => onDistributionChange('tail_mixing', e.target.value as TailMixingMode)}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body"
+              className="tyche-input"
             >
               <option value="path">Path (shared across steps)</option>
               <option value="daily">Daily (independent each step)</option>
@@ -603,8 +614,8 @@ function SimulationParamsPanel({
         {/* Jump-diffusion specific */}
         {isJump && (
           <>
-            <div>
-              <label htmlFor="jump_lam" className="block text-sm font-medium text-ink mb-1">Jump Lambda (λ)</label>
+            <div className="tyche-field">
+              <label htmlFor="jump_lam" className="tyche-label">Jump Lambda (λ)</label>
               <input
                 id="jump_lam"
                 type="number"
@@ -613,11 +624,11 @@ function SimulationParamsPanel({
                 min={PARAM_BOUNDS.jump_lam.min}
                 max={PARAM_BOUNDS.jump_lam.max}
                 step={0.1}
-                className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+                className="tyche-input tabular-nums"
               />
             </div>
-            <div>
-              <label htmlFor="jump_mu_j" className="block text-sm font-medium text-ink mb-1">Jump Mu (μ_J)</label>
+            <div className="tyche-field">
+              <label htmlFor="jump_mu_j" className="tyche-label">Jump Mu (μ_J)</label>
               <input
                 id="jump_mu_j"
                 type="number"
@@ -626,11 +637,11 @@ function SimulationParamsPanel({
                 min={PARAM_BOUNDS.jump_mu_j.min}
                 max={PARAM_BOUNDS.jump_mu_j.max}
                 step={0.01}
-                className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+                className="tyche-input tabular-nums"
               />
             </div>
-            <div>
-              <label htmlFor="jump_sigma_j" className="block text-sm font-medium text-ink mb-1">Jump Sigma (σ_J)</label>
+            <div className="tyche-field">
+              <label htmlFor="jump_sigma_j" className="tyche-label">Jump Sigma (σ_J)</label>
               <input
                 id="jump_sigma_j"
                 type="number"
@@ -639,15 +650,15 @@ function SimulationParamsPanel({
                 min={PARAM_BOUNDS.jump_sigma_j.min}
                 max={PARAM_BOUNDS.jump_sigma_j.max}
                 step={0.01}
-                className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+                className="tyche-input tabular-nums"
               />
             </div>
           </>
         )}
 
         {/* Rebalance */}
-        <div>
-          <label htmlFor="rebalance_every" className="block text-sm font-medium text-ink mb-1">Rebalance Every (days, optional)</label>
+        <div className="tyche-field">
+          <label htmlFor="rebalance_every" className="tyche-label">Rebalance Every (days, optional)</label>
           <input
             id="rebalance_every"
             type="number"
@@ -659,13 +670,13 @@ function SimulationParamsPanel({
             min={PARAM_BOUNDS.rebalance_every.min}
             max={PARAM_BOUNDS.rebalance_every.max}
             placeholder="None (buy & hold)"
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
 
         {/* Put Strike */}
-        <div>
-          <label htmlFor="put_strike_pct" className="block text-sm font-medium text-ink mb-1">Protective Put Strike % (optional)</label>
+        <div className="tyche-field">
+          <label htmlFor="put_strike_pct" className="tyche-label">Protective Put Strike % (optional)</label>
           <input
             id="put_strike_pct"
             type="number"
@@ -678,13 +689,13 @@ function SimulationParamsPanel({
             max={PARAM_BOUNDS.put_strike_pct.max}
             step={0.01}
             placeholder="None"
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
 
         {/* Ruin Threshold */}
-        <div>
-          <label htmlFor="ruin_threshold" className="block text-sm font-medium text-ink mb-1">Ruin Threshold</label>
+        <div className="tyche-field">
+          <label htmlFor="ruin_threshold" className="tyche-label">Ruin Threshold</label>
           <input
             id="ruin_threshold"
             type="number"
@@ -693,11 +704,11 @@ function SimulationParamsPanel({
             min={PARAM_BOUNDS.ruin_threshold.min}
             max={PARAM_BOUNDS.ruin_threshold.max}
             step={0.01}
-            className="w-full bg-bg border border-line rounded px-3 py-2 text-ink focus:outline-none focus:border-verdigris font-body tabular-nums"
+            className="tyche-input tabular-nums"
           />
         </div>
       </div>
-    </fieldset>
+    </section>
   );
 }
 
@@ -716,21 +727,21 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
   const yAxisRange: [number, number] = [Math.floor(fanMin / 10000) * 10000, Math.ceil(fanMax / 10000) * 10000];
 
   return (
-    <div className="tyche-results bg-surface border border-line rounded-lg p-4 space-y-4">
-      <div className="tyche-results-header flex items-center justify-between">
-        <h3 className="font-display text-lg font-normal text-ink">Results</h3>
-        <span className={`px-2 py-1 rounded text-xs font-medium ${
-          data_source === 'live' ? 'bg-verdigris/10 text-verdigris' :
-          data_source === 'cache' ? 'bg-gilt/10 text-gilt' :
-          data_source === 'stale_cache' ? 'bg-bronze/10 text-bronze' :
-          'bg-tyrian/10 text-tyrian'
+    <div className="tyche-results">
+      <div className="tyche-results-header">
+        <h3 className="font-display tyche-panel-title">Results</h3>
+        <span className={`tyche-source-badge ${
+          data_source === 'live' ? 'text-verdigris' :
+          data_source === 'cache' ? 'text-gilt' :
+          data_source === 'stale_cache' ? 'text-bronze' :
+          'text-tyrian'
         }`}>
           {data_source.replace('_', ' ')}
         </span>
       </div>
 
       {/* Key metrics grid */}
-      <div className="tyche-metric-grid grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="tyche-metric-grid">
         <MetricCard label="VaR 95%" value={metrics.var_95} format="currency" color="verdigris" />
         <MetricCard label="CVaR 95%" value={metrics.cvar_95} format="currency" color="verdigris" />
         <MetricCard label="VaR 99%" value={metrics.var_99} format="currency" color="tyrian" />
@@ -746,18 +757,18 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
       </div>
 
       {/* Charts */}
-      <div className="tyche-chart-grid grid gap-6 lg:grid-cols-2">
+      <div className="tyche-chart-grid">
         <FanChart fan={fan} initialValue={initialValue} yAxisRange={yAxisRange} title="Portfolio Value Fan Chart" />
         <LossHistogram histogram={histogram} metrics={metrics} initialValue={initialValue} title="Loss Distribution" />
       </div>
 
       {/* Component CVaR */}
       {metrics.component_cvar_95.length > 0 && (
-        <div className="pt-4 border-t border-line">
-          <h4 className="font-display text-sm font-normal text-ink mb-2">Component CVaR 95%</h4>
-          <div className="space-y-1">
+        <div className="tyche-results-section">
+          <h4 className="tyche-results-subtitle">Component CVaR 95%</h4>
+          <div className="tyche-component-list">
             {metrics.component_cvar_95.map((comp, i) => (
-              <div key={i} className="flex justify-between text-sm">
+              <div key={i} className="tyche-component-row">
                 <span className="text-muted">{comp.name}</span>
                 <span className={`font-body tabular-nums ${comp.value < 0 ? 'text-verdigris' : 'text-tyrian'}`}>
                   {comp.value >= 0 ? '$' : '-$'}{Math.abs(comp.value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -791,9 +802,9 @@ function MetricCard({ label, value, format, color }: MetricCardProps) {
       : `${(value * 100).toFixed(2)}%`;
 
   return (
-    <div className="tyche-metric-card bg-bg/50 border border-line rounded-lg p-3">
-      <div className="text-xs text-muted uppercase tracking-wide">{label}</div>
-      <div className={`font-body tabular-nums text-lg font-semibold ${colorClass} mt-1`}>{formattedValue}</div>
+    <div className="tyche-metric-card">
+      <div className="tyche-metric-label">{label}</div>
+      <div className={`tyche-metric-value ${colorClass}`}>{formattedValue}</div>
     </div>
   );
 }

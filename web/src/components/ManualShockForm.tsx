@@ -216,29 +216,29 @@ export default function ManualShockForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className={`tyche-card tyche-shock-form bg-surface border border-line rounded-lg p-4 space-y-4 ${className}`}
+      className={`tyche-shock-form ${className}`}
       aria-label="Manual shock"
       aria-busy={isSubmitting}
     >
-      <div>
-        <h3 className="font-display text-lg font-normal text-ink">Manual shock</h3>
-        <p className="text-muted text-xs mt-1">
+      <div className="tyche-shock-header">
+        <h3 className="font-display tyche-panel-title">Manual shock</h3>
+        <p className="tyche-hint">
           Configure a stress scenario, then compare baseline and stressed risk metrics.
         </p>
       </div>
 
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-ink">Target</legend>
-        <div className="tyche-shock-grid grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="shock-scope" className="block text-sm text-ink mb-1">
+      <section className="tyche-form-section" aria-labelledby="shock-target-title">
+        <h4 id="shock-target-title" className="tyche-section-title">Target</h4>
+        <div className="tyche-shock-grid">
+          <div className="tyche-field">
+            <label htmlFor="shock-scope" className="tyche-label">
               Shock target scope
             </label>
             <select
               id="shock-scope"
               value={values.scope}
               onChange={e => updateValues({ scope: e.target.value as ShockScope })}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body"
+              className="tyche-input"
             >
               <option value="all">All assets</option>
               <option value="ticker">Ticker</option>
@@ -247,8 +247,8 @@ export default function ManualShockForm({
           </div>
 
           {values.scope !== 'all' && (
-            <div>
-              <label htmlFor="shock-target-value" className="block text-sm text-ink mb-1">
+            <div className="tyche-field">
+              <label htmlFor="shock-target-value" className="tyche-label">
                 {targetLabel}
               </label>
               <input
@@ -257,18 +257,18 @@ export default function ManualShockForm({
                 value={values.targetValue}
                 onChange={e => updateValues({ targetValue: e.target.value })}
                 placeholder={values.scope === 'ticker' ? 'AAPL' : 'Technology'}
-                className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body"
+                className="tyche-input"
               />
             </div>
           )}
         </div>
-      </fieldset>
+      </section>
 
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-ink">Shock parameters</legend>
-        <div className="tyche-shock-grid tyche-shock-grid-3 grid gap-3 sm:grid-cols-3">
-          <div>
-            <label htmlFor="shock-price" className="block text-sm text-ink mb-1">
+      <section className="tyche-form-section" aria-labelledby="shock-params-title">
+        <h4 id="shock-params-title" className="tyche-section-title">Shock parameters</h4>
+        <div className="tyche-shock-grid tyche-shock-grid-3">
+          <div className="tyche-field">
+            <label htmlFor="shock-price" className="tyche-label">
               Price shock
             </label>
             <input
@@ -279,12 +279,12 @@ export default function ManualShockForm({
               min={-0.9}
               max={1}
               step={0.01}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body tabular-nums"
+              className="tyche-input tabular-nums"
             />
           </div>
 
-          <div>
-            <label htmlFor="shock-drift" className="block text-sm text-ink mb-1">
+          <div className="tyche-field">
+            <label htmlFor="shock-drift" className="tyche-label">
               Drift shift
             </label>
             <input
@@ -295,12 +295,12 @@ export default function ManualShockForm({
               min={-1}
               max={1}
               step={0.01}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body tabular-nums"
+              className="tyche-input tabular-nums"
             />
           </div>
 
-          <div>
-            <label htmlFor="shock-vol" className="block text-sm text-ink mb-1">
+          <div className="tyche-field">
+            <label htmlFor="shock-vol" className="tyche-label">
               Volatility multiplier
             </label>
             <input
@@ -311,32 +311,32 @@ export default function ManualShockForm({
               min={0.25}
               max={5}
               step={0.05}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body tabular-nums"
+              className="tyche-input tabular-nums"
             />
           </div>
         </div>
-      </fieldset>
+      </section>
 
-      <fieldset className="space-y-3">
-        <legend className="text-sm font-medium text-ink">Timing and correlation</legend>
-        <div className="tyche-shock-grid grid gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="shock-path" className="block text-sm text-ink mb-1">
+      <section className="tyche-form-section" aria-labelledby="shock-timing-title">
+        <h4 id="shock-timing-title" className="tyche-section-title">Timing and correlation</h4>
+        <div className="tyche-shock-grid">
+          <div className="tyche-field">
+            <label htmlFor="shock-path" className="tyche-label">
               Shock timing
             </label>
             <select
               id="shock-path"
               value={values.shockPath}
               onChange={e => updateValues({ shockPath: e.target.value as ShockPath })}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body"
+              className="tyche-input"
             >
               <option value="instant">Instant</option>
               <option value="gradual">Gradual</option>
             </select>
           </div>
 
-          <div>
-            <label htmlFor="corr-blend" className="block text-sm text-ink mb-1">
+          <div className="tyche-field">
+            <label htmlFor="corr-blend" className="tyche-label">
               Correlation blend (0 to 1)
             </label>
             <input
@@ -347,93 +347,97 @@ export default function ManualShockForm({
               min={0}
               max={1}
               step={0.05}
-              className="w-full bg-bg border border-line rounded px-3 py-2 text-ink font-body tabular-nums"
+              className="tyche-input tabular-nums"
             />
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="tyche-shock-overrides-header flex items-center justify-between">
-            <span className="text-sm text-ink">Correlation overrides</span>
+        <div className="tyche-shock-overrides">
+          <div className="tyche-shock-overrides-header">
+            <span className="tyche-label">Correlation overrides</span>
             <button
               type="button"
               onClick={addOverride}
               disabled={values.corrOverrides.length >= 20}
-              className="bg-surface border border-line text-ink px-3 py-1 rounded text-sm hover:bg-bg disabled:opacity-50"
+              className="tyche-btn tyche-btn-secondary"
             >
               Add correlation override
             </button>
           </div>
 
           {values.corrOverrides.length === 0 && (
-            <p className="text-xs text-muted">No pairwise overrides.</p>
+            <p className="tyche-hint">No pairwise overrides.</p>
           )}
 
-          {values.corrOverrides.map((row, index) => (
-            <div key={row.id} className="tyche-override-row grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto] items-end">
-              <div>
-                <label htmlFor={`${row.id}-a`} className="block text-xs text-muted mb-1">
-                  Ticker A
-                </label>
-                <input
-                  id={`${row.id}-a`}
-                  type="text"
-                  value={row.a}
-                  onChange={e => updateOverride(row.id, { a: e.target.value })}
-                  aria-label={`Correlation override ${index + 1} Ticker A`}
-                  placeholder="AAPL"
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-ink font-body"
-                />
-              </div>
-              <div>
-                <label htmlFor={`${row.id}-b`} className="block text-xs text-muted mb-1">
-                  Ticker B
-                </label>
-                <input
-                  id={`${row.id}-b`}
-                  type="text"
-                  value={row.b}
-                  onChange={e => updateOverride(row.id, { b: e.target.value })}
-                  aria-label={`Correlation override ${index + 1} Ticker B`}
-                  placeholder="MSFT"
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-ink font-body"
-                />
-              </div>
-              <div>
-                <label htmlFor={`${row.id}-rho`} className="block text-xs text-muted mb-1">
-                  Rho
-                </label>
-                <input
-                  id={`${row.id}-rho`}
-                  type="number"
-                  value={Number.isFinite(row.rho) ? row.rho : ''}
-                  onChange={e => updateOverride(row.id, { rho: parseNumberInput(e.target.value) })}
-                  aria-label={`Correlation override ${index + 1} Rho`}
-                  min={-1}
-                  max={1}
-                  step={0.05}
-                  className="w-full bg-bg border border-line rounded px-2 py-1.5 text-ink font-body tabular-nums"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => removeOverride(row.id)}
-                aria-label={`Remove correlation override ${index + 1}`}
-                className="text-sm text-muted hover:text-tyrian px-2 py-1.5"
-              >
-                Remove
-              </button>
+          {values.corrOverrides.length > 0 && (
+            <div className="tyche-overrides-list">
+              {values.corrOverrides.map((row, index) => (
+                <div key={row.id} className="tyche-override-row">
+                  <div className="tyche-field">
+                    <label htmlFor={`${row.id}-a`} className="tyche-label tyche-label-small">
+                      Ticker A
+                    </label>
+                    <input
+                      id={`${row.id}-a`}
+                      type="text"
+                      value={row.a}
+                      onChange={e => updateOverride(row.id, { a: e.target.value })}
+                      aria-label={`Correlation override ${index + 1} Ticker A`}
+                      placeholder="AAPL"
+                      className="tyche-input"
+                    />
+                  </div>
+                  <div className="tyche-field">
+                    <label htmlFor={`${row.id}-b`} className="tyche-label tyche-label-small">
+                      Ticker B
+                    </label>
+                    <input
+                      id={`${row.id}-b`}
+                      type="text"
+                      value={row.b}
+                      onChange={e => updateOverride(row.id, { b: e.target.value })}
+                      aria-label={`Correlation override ${index + 1} Ticker B`}
+                      placeholder="MSFT"
+                      className="tyche-input"
+                    />
+                  </div>
+                  <div className="tyche-field">
+                    <label htmlFor={`${row.id}-rho`} className="tyche-label tyche-label-small">
+                      Rho
+                    </label>
+                    <input
+                      id={`${row.id}-rho`}
+                      type="number"
+                      value={Number.isFinite(row.rho) ? row.rho : ''}
+                      onChange={e => updateOverride(row.id, { rho: parseNumberInput(e.target.value) })}
+                      aria-label={`Correlation override ${index + 1} Rho`}
+                      min={-1}
+                      max={1}
+                      step={0.05}
+                      className="tyche-input tabular-nums"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeOverride(row.id)}
+                    aria-label={`Remove correlation override ${index + 1}`}
+                    className="tyche-btn tyche-btn-secondary"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
-      </fieldset>
+      </section>
 
       {error !== null && <ErrorBanner error={error} title="Stress test failed" />}
 
       <button
         type="submit"
         disabled={disabled || isSubmitting}
-        className="tyche-btn tyche-btn-stress w-full bg-tyrian text-white px-6 py-3 rounded-lg font-medium hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity"
+        className="tyche-btn tyche-btn-stress tyche-btn-block"
       >
         {isSubmitting ? 'Running stress test...' : 'Stress test'}
       </button>

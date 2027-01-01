@@ -199,7 +199,7 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
   return (
     <div
       ref={chartRef}
-      className={`tyche-chart w-full h-[480px] bg-surface border border-line rounded-lg ${className || ''}`}
+      className={`tyche-chart ${className || ''}`}
       role="img"
       aria-label={title || 'Fan chart showing portfolio value quantiles over time'}
     />

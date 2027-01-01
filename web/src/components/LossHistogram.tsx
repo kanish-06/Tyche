@@ -291,7 +291,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
   return (
     <div
       ref={chartRef}
-      className={`tyche-chart w-full h-[480px] bg-surface border border-line rounded-lg ${className || ''}`}
+      className={`tyche-chart ${className || ''}`}
       role="img"
       aria-label={title || 'Loss histogram with VaR and CVaR markers'}
     />
