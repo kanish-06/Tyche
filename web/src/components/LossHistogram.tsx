@@ -17,6 +17,24 @@ interface LossHistogramProps {
 const TYRIAN_COLOR = '#7B2D5C';
 const VERDIGRIS_COLOR = '#2C7265';
 const VERDIGRIS_LIGHT = '#63B5A3';
+const DISPLAY_LOCALE = 'en-US';
+
+interface HistogramBarDatum {
+  value: [number, number];
+  binStart: number;
+  binEnd: number;
+  binCenter: number;
+  returnPct: number;
+  count: number;
+}
+
+interface TooltipCandidate {
+  seriesType?: unknown;
+  seriesName?: unknown;
+  dataIndex?: unknown;
+  data?: unknown;
+  value?: unknown;
+}
 
 function getCSSVar(name: string): string {
   if (typeof window === 'undefined') return '';
@@ -26,6 +44,18 @@ function getCSSVar(name: string): string {
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function formatUsd(value: number, options?: Intl.NumberFormatOptions): string {
+  return `$${value.toLocaleString(DISPLAY_LOCALE, options)}`;
 }
 
 export default function LossHistogram({ histogram, metrics, initialValue, title, className }: LossHistogramProps) {
@@ -40,19 +70,79 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
       return {};
     }
 
-    // Bin centers for bar chart
-    const binCenters = edges.slice(0, -1).map((edge, i) => (edge + edges[i + 1]) / 2);
-
-    // Convert loss to return for display (negative loss = positive return)
-    const data = counts.map((count, i) => ({
-      value: count,
-      binCenter: binCenters[i],
-      binStart: edges[i],
-      binEnd: edges[i + 1],
-      returnPct: -binCenters[i] / initialValue,
-    }));
+    // Convert loss to return for display (negative loss = positive return).
+    // Bar series on a value x-axis need [x, y] pairs; scalar data would be
+    // interpreted as x positions, producing a rising diagonal "staircase".
+    const data: HistogramBarDatum[] = counts.map((count, i) => {
+      const binStart = edges[i];
+      const binEnd = edges[i + 1];
+      const binCenter = (binStart + binEnd) / 2;
+      return {
+        value: [binCenter, count],
+        binStart,
+        binEnd,
+        binCenter,
+        returnPct: initialValue !== 0 ? -binCenter / initialValue : 0,
+        count,
+      };
+    });
 
     const maxCount = Math.max(...counts);
+
+    const formatTooltip = (params: unknown): string => {
+      const candidates: unknown[] = Array.isArray(params) ? params : [params];
+      for (const candidate of candidates) {
+        if (!isRecord(candidate)) continue;
+        const p = candidate as TooltipCandidate;
+        if (typeof p.seriesType === 'string' && p.seriesType !== 'bar') continue;
+        if (typeof p.seriesName === 'string' && p.seriesName !== 'Loss Distribution') continue;
+        if (!isRecord(p.data)) continue;
+
+        const raw = p.data;
+        let binStart = finiteNumber(raw.binStart);
+        let binEnd = finiteNumber(raw.binEnd);
+        let returnPct = finiteNumber(raw.returnPct);
+        let pathCount: number | undefined;
+        if (typeof raw.value === 'number') {
+          pathCount = finiteNumber(raw.value);
+        } else if (Array.isArray(raw.value)) {
+          pathCount = finiteNumber(raw.value[1]);
+        }
+        if (pathCount === undefined) {
+          pathCount = finiteNumber(raw.count);
+        }
+
+        const dataIndex = finiteNumber(p.dataIndex);
+        if (dataIndex !== undefined && Number.isInteger(dataIndex)) {
+          if (binStart === undefined && dataIndex >= 0 && dataIndex < edges.length) {
+            binStart = finiteNumber(edges[dataIndex]);
+          }
+          if (binEnd === undefined && dataIndex >= 0 && dataIndex + 1 < edges.length) {
+            binEnd = finiteNumber(edges[dataIndex + 1]);
+          }
+          if (pathCount === undefined && dataIndex >= 0 && dataIndex < counts.length) {
+            pathCount = finiteNumber(counts[dataIndex]);
+          }
+        }
+
+        if (binStart === undefined || binEnd === undefined) continue;
+        if (returnPct === undefined) {
+          const center = (binStart + binEnd) / 2;
+          returnPct = initialValue !== 0 ? -center / initialValue : 0;
+        }
+        if (pathCount === undefined) pathCount = 0;
+
+        return `
+            <div style="font-family: 'IBM Plex Sans', sans-serif;">
+              <div style="font-weight: 600; margin-bottom: 4px;">Loss Range</div>
+              <div>${formatUsd(binStart, { maximumFractionDigits: 0 })} – ${formatUsd(binEnd, { maximumFractionDigits: 0 })}</div>
+              <div style="margin-top: 4px;">Return: ${(returnPct * 100).toFixed(2)}%</div>
+              <div>Paths: ${pathCount.toLocaleString(DISPLAY_LOCALE)}</div>
+            </div>
+          `;
+      }
+      return '';
+    };
 
     // Mark line positions
     const var95 = metrics.var_95 ?? 0;
@@ -68,7 +158,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'start',
-          formatter: `VaR 95%: \$${var95.toLocaleString(undefined, { minimumFractionDigits: 0 })}`,
+          formatter: `VaR 95%: ${formatUsd(var95, { minimumFractionDigits: 0 })}`,
           color: TYRIAN_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -86,7 +176,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'start',
-          formatter: `VaR 99%: \$${var99.toLocaleString(undefined, { minimumFractionDigits: 0 })}`,
+          formatter: `VaR 99%: ${formatUsd(var99, { minimumFractionDigits: 0 })}`,
           color: TYRIAN_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -104,7 +194,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'end',
-          formatter: `CVaR 95%: \$${cvar95.toLocaleString(undefined, { minimumFractionDigits: 0 })}`,
+          formatter: `CVaR 95%: ${formatUsd(cvar95, { minimumFractionDigits: 0 })}`,
           color: VERDIGRIS_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -122,7 +212,7 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'end',
-          formatter: `CVaR 99%: \$${cvar99.toLocaleString(undefined, { minimumFractionDigits: 0 })}`,
+          formatter: `CVaR 99%: ${formatUsd(cvar99, { minimumFractionDigits: 0 })}`,
           color: VERDIGRIS_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -155,21 +245,9 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
       title: title ? { text: title, left: 'center', top: 8, textStyle: { fontFamily: 'GFS Didot, serif', fontSize: 16, fontWeight: 'normal', color: getCSSVar('--ink') || '#13233A' } } : undefined,
       tooltip: {
         trigger: 'axis',
+        confine: true,
         axisPointer: { type: 'shadow' },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        formatter: (params: any) => {
-          const p = Array.isArray(params) ? params[0] : params;
-          if (!p.data) return '';
-          const d = p.data as typeof data[0];
-          return `
-            <div style="font-family: 'IBM Plex Sans', sans-serif;">
-              <div style="font-weight: 600; margin-bottom: 4px;">Loss Range</div>
-              <div>\$${d.binStart.toLocaleString(undefined, { maximumFractionDigits: 0 })} – \$${d.binEnd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-              <div style="margin-top: 4px;">Return: ${(d.returnPct * 100).toFixed(2)}%</div>
-              <div>Paths: ${d.value.toLocaleString()}</div>
-            </div>
-          `;
-        },
+        formatter: formatTooltip,
         backgroundColor: 'rgba(248, 250, 251, 0.95)',
         borderColor: '#C3CCD6',
         borderWidth: 1,
@@ -178,22 +256,22 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
       },
       legend: {
         data: ['Loss Distribution', 'VaR 95%–99%', 'Beyond VaR 99%', 'VaR 95%', 'VaR 99%', 'CVaR 95%', 'CVaR 99%'],
-        bottom: 0,
+        bottom: 4,
         textStyle: { color: getCSSVar('--muted') || '#4F5F75', fontFamily: 'IBM Plex Sans, sans-serif', fontSize: 11 },
         selectedMode: false,
       },
       grid: {
-        left: 56,
-        right: 24,
-        top: title ? 44 : 24,
-        bottom: 40,
+        left: 64,
+        right: 28,
+        top: title ? 80 : 32,
+        bottom: 104,
         containLabel: true,
       },
       xAxis: {
         type: 'value',
         name: 'Loss ($)',
         nameLocation: 'center',
-        nameGap: 28,
+        nameGap: 34,
         nameTextStyle: { color: getCSSVar('--muted') || '#4F5F75', fontFamily: 'IBM Plex Sans, sans-serif', fontSize: 11 },
         axisLine: { lineStyle: { color: getCSSVar('--line') || '#C3CCD6' } },
         axisTick: { show: false },
@@ -201,10 +279,10 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
           color: getCSSVar('--muted') || '#4F5F75',
           fontFamily: 'IBM Plex Sans, sans-serif',
           fontSize: 11,
-          formatter: (value: number) => `$${(value / 1000).toFixed(0)}k`,
+          formatter: (value: number) => value < 0 ? `-$${Math.abs(value / 1000).toFixed(0)}k` : `$${(value / 1000).toFixed(0)}k`,
         },
         splitLine: { show: false },
-        min: 0,
+        min: edges[0] < 0 ? edges[0] : 0,
       },
       yAxis: {
         type: 'value',
@@ -228,11 +306,10 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         {
           name: 'Loss Distribution',
           type: 'bar',
-          data: data.map(d => d.value),
+          data,
           barWidth: '90%',
           itemStyle: {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            color: (params: any) => {
+            color: (params: { dataIndex: number }) => {
               const binStart = edges[params.dataIndex];
               const binEnd = edges[params.dataIndex + 1];
               const binCenter = (binStart + binEnd) / 2;
@@ -248,8 +325,11 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         ...markLines.map(ml => ({
           name: ml.name,
           type: 'line',
+          silent: true,
+          tooltip: { show: false },
+          showSymbol: false,
           markLine: {
-            silent: false,
+            silent: true,
             data: [ml],
             animation: false,
           },

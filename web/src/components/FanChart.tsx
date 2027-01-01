@@ -14,6 +14,14 @@ interface FanChartProps {
 }
 
 const GILT_COLOR = '#8A6A12';
+const DISPLAY_LOCALE = 'en-US';
+
+// Tyche dark-theme token values for the custom tooltip.
+const TOOLTIP_BG = '#13233A';
+const TOOLTIP_BORDER = '#34496A';
+const TOOLTIP_TEXT = '#E9EDF0';
+const TOOLTIP_MUTED = '#A6B4C8';
+const TOOLTIP_ACCENT = '#D9B65A';
 
 function getCSSVar(name: string): string {
   if (typeof window === 'undefined') return '';
@@ -23,6 +31,14 @@ function getCSSVar(name: string): string {
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function formatUsd(value: number): string {
+  return `$${value.toLocaleString(DISPLAY_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export default function FanChart({ fan, initialValue: _initialValue, yAxisRange, title, className }: FanChartProps) {
@@ -88,13 +104,18 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
       z: 20,
     };
 
-    // Sample paths (up to 50, semi-transparent)
+    // Sample paths (up to 50, semi-transparent, decorative only)
     const samplePathsSeries = (fan.sample_paths || []).slice(0, 50).map((path, i) => ({
       name: `Path ${i + 1}`,
       type: 'line',
       data: path,
       smooth: true,
+      silent: true,
       showSymbol: false,
+      symbol: 'none',
+      emphasis: { disabled: true },
+      tooltip: { show: false },
+      itemStyle: { color: `${GILT_COLOR}33` },
       lineStyle: {
         color: `${GILT_COLOR}33`,
         width: 0.8,
@@ -103,17 +124,72 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
       animation: false,
     }));
 
+    const formatTooltip = (params: unknown): string => {
+      const candidates: unknown[] = Array.isArray(params) ? params : [params];
+      const first = candidates.find(isRecord);
+      if (!first) return '';
+
+      let dataIndex: number | undefined;
+      if (typeof first.dataIndex === 'number' && Number.isInteger(first.dataIndex)) {
+        dataIndex = first.dataIndex;
+      } else {
+        const axisValue = typeof first.axisValueLabel === 'string'
+          ? first.axisValueLabel
+          : typeof first.axisValue === 'string'
+            ? first.axisValue
+            : '';
+        if (axisValue === 'Today' || axisValue === 'D0') {
+          dataIndex = days.indexOf(0);
+        } else {
+          const match = /(?:Day\s*|D)(\d+)/.exec(axisValue);
+          if (match) dataIndex = days.indexOf(Number(match[1]));
+        }
+      }
+      if (dataIndex === undefined || dataIndex < 0 || dataIndex >= days.length) return '';
+
+      const day = days[dataIndex];
+      const stepLabel = day === 0 ? 'Today' : `Day ${day}`;
+      const rows = [
+        { label: 'P95', value: fan.p95[dataIndex] },
+        { label: 'P90', value: fan.p90[dataIndex] },
+        { label: 'P75', value: fan.p75[dataIndex] },
+        { label: 'P50 (Median)', value: fan.p50[dataIndex] },
+        { label: 'P25', value: fan.p25[dataIndex] },
+        { label: 'P10', value: fan.p10[dataIndex] },
+        { label: 'P5', value: fan.p5[dataIndex] },
+      ].filter(row => typeof row.value === 'number' && Number.isFinite(row.value));
+
+      const rowsHtml = rows.map(row => {
+        const isMedian = row.label === 'P50 (Median)';
+        return `
+          <div style="display: flex; justify-content: space-between; gap: 18px; line-height: 1.55;">
+            <span style="color: ${isMedian ? TOOLTIP_ACCENT : TOOLTIP_MUTED}; font-weight: ${isMedian ? 600 : 400};">${row.label}</span>
+            <span style="color: ${isMedian ? TOOLTIP_ACCENT : TOOLTIP_TEXT}; font-variant-numeric: tabular-nums; font-weight: ${isMedian ? 600 : 400};">${formatUsd(row.value)}</span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div style="font-family: 'IBM Plex Sans', sans-serif; color: ${TOOLTIP_TEXT}; min-width: 180px;">
+          <div style="font-weight: 600; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid ${TOOLTIP_BORDER};">${stepLabel}</div>
+          ${rowsHtml}
+        </div>
+      `;
+    };
+
     return {
       title: title ? { text: title, left: 'center', top: 8, textStyle: { fontFamily: 'GFS Didot, serif', fontSize: 16, fontWeight: 'normal', color: getCSSVar('--ink') || '#13233A' } } : undefined,
       tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'cross', label: { backgroundColor: '#13233A' } },
-        valueFormatter: (value: number) => `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-        backgroundColor: 'rgba(248, 250, 251, 0.95)',
-        borderColor: '#C3CCD6',
+        confine: true,
+        axisPointer: { type: 'cross', label: { backgroundColor: TOOLTIP_BG, color: TOOLTIP_TEXT } },
+        formatter: formatTooltip,
+        valueFormatter: (value: number) => formatUsd(value),
+        backgroundColor: TOOLTIP_BG,
+        borderColor: TOOLTIP_BORDER,
         borderWidth: 1,
-        textStyle: { color: '#13233A' },
-        extraCssText: 'box-shadow: 0 4px 12px rgba(0,0,0,0.1);',
+        textStyle: { color: TOOLTIP_TEXT, fontFamily: 'IBM Plex Sans, sans-serif' },
+        extraCssText: 'box-shadow: 0 6px 18px rgba(0,0,0,0.35); border-radius: 6px;',
       },
       legend: {
         data: ['Median (P50)', 'P25-P75', 'P10-P90', 'P5-P95'],
@@ -125,7 +201,7 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
         left: 56,
         right: 24,
         top: title ? 44 : 24,
-        bottom: 40,
+        bottom: 44,
         containLabel: true,
       },
       xAxis: {
@@ -138,7 +214,8 @@ export default function FanChart({ fan, initialValue: _initialValue, yAxisRange,
           color: getCSSVar('--muted') || '#4F5F75',
           fontFamily: 'IBM Plex Sans, sans-serif',
           fontSize: 11,
-          interval: Math.max(1, Math.floor(days.length / 10)),
+          interval: Math.max(0, Math.ceil(days.length / 6) - 1),
+          hideOverlap: true,
           formatter: (value: string) => value === 'Today' ? 'Today' : value.replace('Day ', 'D'),
         },
         splitLine: { show: false },

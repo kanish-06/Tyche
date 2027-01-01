@@ -771,7 +771,7 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
               <div key={i} className="tyche-component-row">
                 <span className="text-muted">{comp.name}</span>
                 <span className={`font-body tabular-nums ${comp.value < 0 ? 'text-verdigris' : 'text-tyrian'}`}>
-                  {comp.value >= 0 ? '$' : '-$'}{Math.abs(comp.value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {comp.value >= 0 ? '$' : '-$'}{Math.abs(comp.value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             ))}
@@ -798,7 +798,7 @@ function MetricCard({ label, value, format, color }: MetricCardProps) {
   const formattedValue = value === null
     ? '—'
     : format === 'currency'
-      ? `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      ? `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `${(value * 100).toFixed(2)}%`;
 
   return (
