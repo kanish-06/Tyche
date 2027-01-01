@@ -9,7 +9,8 @@
     "lint": "next lint",
     "gen:types": "openapi-typescript openapi.json --output src/lib/api-types.ts",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@types/uuid": "^10.0.0",
@@ -20,6 +21,7 @@
     "uuid": "^14.0.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",

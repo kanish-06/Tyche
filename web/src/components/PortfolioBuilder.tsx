@@ -204,7 +204,7 @@ export default function PortfolioBuilder() {
         <section className="tyche-primary-column lg:col-span-2 space-y-4" aria-label="Portfolio configuration">
           <h2 className="font-display text-xl font-normal text-ink">Portfolio Holdings</h2>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {/* Ticker rows */}
             <div className="space-y-3" role="list" aria-label="Portfolio holdings">
               {rows.map((row, index) => (
