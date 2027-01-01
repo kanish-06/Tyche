@@ -150,6 +150,9 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
     const cvar95 = metrics.cvar_95 ?? 0;
     const cvar99 = metrics.cvar_99 ?? 0;
 
+    const pillValue = (value: number) =>
+      formatUsd(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
     const markLines = [
       {
         name: 'VaR 95%',
@@ -158,7 +161,8 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'start',
-          formatter: `VaR 95%: ${formatUsd(var95, { minimumFractionDigits: 0 })}`,
+          offset: [0, 0],
+          formatter: `VaR 95%: ${pillValue(var95)}`,
           color: TYRIAN_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -176,7 +180,8 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'start',
-          formatter: `VaR 99%: ${formatUsd(var99, { minimumFractionDigits: 0 })}`,
+          offset: [0, 26],
+          formatter: `VaR 99%: ${pillValue(var99)}`,
           color: TYRIAN_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -194,7 +199,8 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'end',
-          formatter: `CVaR 95%: ${formatUsd(cvar95, { minimumFractionDigits: 0 })}`,
+          offset: [0, -26],
+          formatter: `CVaR 95%: ${pillValue(cvar95)}`,
           color: VERDIGRIS_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',
@@ -212,7 +218,8 @@ export default function LossHistogram({ histogram, metrics, initialValue, title,
         label: {
           show: true,
           position: 'end',
-          formatter: `CVaR 99%: ${formatUsd(cvar99, { minimumFractionDigits: 0 })}`,
+          offset: [0, -52],
+          formatter: `CVaR 99%: ${pillValue(cvar99)}`,
           color: VERDIGRIS_COLOR,
           fontWeight: 'bold',
           fontFamily: 'IBM Plex Sans, sans-serif',

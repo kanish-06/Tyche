@@ -787,6 +787,10 @@ button:disabled {
   gap: 1rem;
 }
 
+.tyche-stress-cards .tyche-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
 .tyche-stress-header {
   display: flex;
   flex-wrap: wrap;
@@ -836,13 +840,17 @@ button:disabled {
 .tyche-stress-card-values dt {
   font-size: 0.7rem;
   color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .tyche-stress-card-values dd {
   margin-top: 0.15rem;
   font-size: 0.85rem;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
 }
 
 .tyche-telemetry {
