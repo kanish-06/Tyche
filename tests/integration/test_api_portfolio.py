@@ -38,6 +38,28 @@ def _all_fixture_sectors(tmp_path: Path) -> Path:
     )
 
 
+@pytest.fixture(autouse=True)
+def offline_market_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve deterministic fixture prices instead of hitting live yfinance."""
+    fixture_returns = pd.read_parquet(FIXTURE_PATH)
+    fixture_prices = 100.0 * np.exp(fixture_returns.cumsum())
+
+    def fake_download_prices(
+        tickers: tuple[str, ...],
+        start: object,
+        end: object,
+    ) -> pd.DataFrame:
+        del start, end
+        return fixture_prices.loc[:, list(tickers)]
+
+    def fake_lookup_sector(ticker: str) -> None:
+        del ticker
+        return None
+
+    monkeypatch.setattr(market_data, "_download_prices", fake_download_prices)
+    monkeypatch.setattr(market_data, "_lookup_yfinance_sector", fake_lookup_sector)
+
+
 @pytest_asyncio.fixture
 async def client() -> AsyncClient:
     """Create an async test client with TESTING=1."""
