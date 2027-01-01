@@ -2496,3 +2496,90 @@ TOTAL                     0      0   100%
 ```
 
 All gates pass. Task 6.3 complete; ready for Task 6.4 (Stress cards, manual shock form, telemetry bar).
+
+### Task 6.4: Stress cards, manual shock form, telemetry bar — DONE
+
+Files created:
+- `web/src/components/StressCards.tsx` — baseline vs. stressed comparison cards for VaR 95%/99%, CVaR 95%/99%, P(Loss), P50, P10, P90, mean terminal, MDD P95/P99; uses `/stress-test` `deltas` verbatim for `var_95`, `cvar_95`, `prob_loss`, `p50` and shows exact baseline/stressed values
+- `web/src/components/StressCards.test.tsx` — verifies exact API deltas, verbatim delta fields, zero deltas on identity shock, and null mean-terminal handling
+- `web/src/components/ManualShockForm.tsx` — typed form wired to `POST /stress-test` via `apiPost`; target scoping (`all`/`ticker`/`sector`), price/drift/vol shocks, instant/gradual timing, correlation blend and pairwise overrides, client validation
+- `web/src/components/ManualShockForm.test.tsx` — verifies submitted payloads match `StressTestRequest`/`ShockSpec`/`AssetShock`/`Target`/`CorrOverride` types for all scopes, timing, blend, and overrides
+- `web/src/components/TelemetryBar.tsx` — device badge (`CPU`/`GPU` with design tokens), device name, runtime (ms), throughput (paths/s), peak VRAM (MiB), data source provenance (`live`/`cache`/`stale_cache`/`synthetic`)
+- `web/src/components/TelemetryBar.test.tsx` — verifies CPU/GPU badge classes, runtime, throughput, VRAM, and all four data source labels
+
+Files modified:
+- `web/src/components/PortfolioBuilder.tsx` — wired `ManualShockForm`, `StressCards`, and `TelemetryBar` into the results flow alongside `FanChart` and `LossHistogram`; added typed base request from current form state and stress results section
+- `web/src/app/page.tsx` — renders `PortfolioBuilder` as the dashboard entry
+- `STATUS.md` — added Task 6.4 verification output
+
+Done when commands and real outputs:
+
+**`npm --prefix web test -- --runInBand`:**
+```
+> tyche-web@0.1.0 test
+> jest --runInBand
+
+Test Suites: 7 passed, 7 total
+Tests:       67 passed, 67 total
+Snapshots:   0 total
+Time:        3.53 s
+Ran all test suites.
+```
+(Existing Jest `setupFilesAfterEnvironment` config warning was printed twice; suite still passed.)
+
+**`npm --prefix web run lint`:**
+```
+> tyche-web@0.1.0 lint
+> next lint
+
+✔ No ESLint warnings or errors
+```
+
+**`npm --prefix web run build`:**
+```
+> tyche-web@0.1.0 build
+> next build
+
+  ▲ Next.js 14.2.35
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4)
+   Generating static pages (2/4)
+   Generating static pages (3/4)
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    383 kB          470 kB
+└ ○ /_not-found                          873 B          88.2 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/117-9776bcfde68b9ed6.js       31.7 kB
+  ├ chunks/fd9d1056-88c8a1669018f964.js  53.6 kB
+  └ other shared chunks (total)          1.92 kB
+
+○  (Static)  prerendered as static content
+```
+
+**`make lint typecheck test-ci` (repo root):**
+```
+uv run ruff format --check .
+60 files already formatted
+uv run ruff check .
+All checks passed!
+uv run mypy --strict engine api copilot
+Success: no issues found in 29 source files
+257 passed, 6 skipped, 1 deselected, 26 warnings in 46.73s
+uv run coverage report --include="engine/*" --fail-under=90
+TOTAL                    1612     65    96%
+uv run coverage report --include="api/*" --fail-under=80
+TOTAL                           595     50    92%
+uv run coverage report --include="copilot/*" --fail-under=80
+TOTAL                     0      0   100%
+```
+
+All gates pass. Task 6.4 complete; ready for Task 6.5 (Loading, error and empty states; responsive pass).

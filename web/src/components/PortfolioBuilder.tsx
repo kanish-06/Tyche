@@ -15,8 +15,14 @@ import {
   validateForm,
 } from '@/lib/simulation';
 import { apiPost } from '@/lib/api-client';
+import type { components } from '@/lib/api-types';
 import FanChart from './FanChart';
 import LossHistogram from './LossHistogram';
+import StressCards from './StressCards';
+import ManualShockForm from './ManualShockForm';
+import TelemetryBar from './TelemetryBar';
+
+type StressTestResponse = components['schemas']['StressTestResponse'];
 
 /** Portfolio Builder Component */
 export default function PortfolioBuilder() {
@@ -35,9 +41,19 @@ export default function PortfolioBuilder() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<SimulateResponse | null>(null);
+  const [stressResult, setStressResult] = useState<StressTestResponse | null>(null);
 
   // Validation
   const validation = useMemo(() => validateForm(rows, params), [rows, params]);
+
+  // Typed base request for manual stress-testing from the current form state
+  const baseRequest = useMemo(() => {
+    if (!validation.isValid) return null;
+    const activeRows = rows.filter(r => r.ticker.trim());
+    const tickers = activeRows.map(r => normalizeTicker(r.ticker));
+    const weights = activeRows.map(r => r.weight);
+    return toSimulateRequest(tickers, weights, params);
+  }, [rows, params, validation.isValid]);
 
   // Add a new empty ticker row
   const addRow = useCallback(() => {
@@ -117,6 +133,7 @@ export default function PortfolioBuilder() {
 
       const response = await apiPost<SimulateResponse>('/simulate', request);
       setLastResult(response);
+      setStressResult(null);
     } catch (err) {
       const error = err as Error & { status?: number; body?: unknown };
       setSubmitError(error.body ? JSON.stringify(error.body) : error.message);
@@ -282,8 +299,25 @@ export default function PortfolioBuilder() {
               <pre className="mt-2 whitespace-pre-wrap text-xs overflow-auto max-h-40">{submitError}</pre>
             </div>
           )}
+
+          {/* Manual stress form */}
+          {baseRequest && (
+            <ManualShockForm baseRequest={baseRequest} onResult={setStressResult} />
+          )}
         </section>
       </div>
+
+      {/* Stress test results */}
+      {stressResult && (
+        <section className="space-y-4" aria-label="Stress test results">
+          <h2 className="font-display text-xl font-normal text-ink">Stress Test Results</h2>
+          <StressCards result={stressResult} />
+          <TelemetryBar
+            telemetry={stressResult.stressed.telemetry}
+            dataSource={stressResult.stressed.data_source}
+          />
+        </section>
+      )}
 
       {/* Footer */}
       <footer className="text-center text-muted text-sm py-8 border-t border-line">
@@ -735,18 +769,7 @@ function SimulationResults({ result, initialValue }: SimulationResultsProps) {
       )}
 
       {/* Telemetry */}
-      <div className="pt-4 border-t border-line text-xs text-muted space-y-1">
-        <div className="flex justify-between"><span>Device:</span> <span className="font-body tabular-nums">{telemetry.device.toUpperCase()} ({telemetry.device_name})</span></div>
-        <div className="flex justify-between"><span>Elapsed:</span> <span className="font-body tabular-nums">{telemetry.elapsed_ms} ms</span></div>
-        <div className="flex justify-between"><span>Paths/sec:</span> <span className="font-body tabular-nums">{telemetry.paths_per_sec.toLocaleString()}</span></div>
-        <div className="flex justify-between"><span>Peak VRAM:</span> <span className="font-body tabular-nums">{telemetry.peak_vram_mb} MiB</span></div>
-        <div className="flex justify-between"><span>Precision:</span> <span className="font-body tabular-nums">{telemetry.precision}</span></div>
-        <div className="flex justify-between"><span>Chunks:</span> <span className="font-body tabular-nums">{telemetry.n_chunks} × {telemetry.chunk_size.toLocaleString()}</span></div>
-        <div className="flex justify-between"><span>Seed:</span> <span className="font-body tabular-nums">{telemetry.seed}</span></div>
-        {telemetry.clipped_returns > 0 && (
-          <div className="flex justify-between text-tyrian"><span>Clipped returns:</span> <span className="font-body tabular-nums">{telemetry.clipped_returns}</span></div>
-        )}
-      </div>
+      <TelemetryBar telemetry={telemetry} dataSource={data_source} />
     </div>
   );
 }
